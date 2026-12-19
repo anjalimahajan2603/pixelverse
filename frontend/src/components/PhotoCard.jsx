@@ -52,14 +52,14 @@ export default function PhotoCard({ photo }) {
           <span className="inline-flex items-center gap-1">
             <svg
               viewBox="0 0 24 24"
-              fill={photo.liked ? 'currentColor' : 'none'}
+              fill="none"
               stroke="currentColor"
               strokeWidth="1.8"
-              className={`h-3.5 w-3.5 ${photo.liked ? 'text-danger' : ''}`}
+              className="h-3.5 w-3.5"
             >
               <path d="M12 20.5s-7.5-4.6-8.9-9.1C2.2 8 4.4 5 7.8 5c2 0 3.3 1.1 4.2 2.4C12.9 6.1 14.2 5 16.2 5c3.4 0 5.6 3 4.7 6.4-1.4 4.5-8.9 9.1-8.9 9.1Z" />
             </svg>
-            {photo.likeCount}
+            {photo.appreciationCount || 0}
           </span>
           <span className="inline-flex items-center gap-1">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-3.5 w-3.5">

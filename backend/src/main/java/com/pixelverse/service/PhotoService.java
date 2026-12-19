@@ -6,15 +6,22 @@ import com.pixelverse.dto.PhotoDtos.PageResponse;
 import com.pixelverse.dto.PhotoDtos.PhotoCreateRequest;
 import com.pixelverse.dto.PhotoDtos.PhotoResponse;
 import com.pixelverse.dto.PhotoDtos.PhotoUpdateRequest;
+import com.pixelverse.dto.RatingDtos.RatingSummary;
+import com.pixelverse.dto.RatingDtos.UserRatingResponse;
+import com.pixelverse.dto.ReactionDtos.ReactionResponse;
 import com.pixelverse.entity.Category;
 import com.pixelverse.entity.LicenseType;
 import com.pixelverse.entity.OrderStatus;
 import com.pixelverse.entity.Photo;
 import com.pixelverse.entity.User;
 import com.pixelverse.exception.ApiException;
+import com.pixelverse.repository.BookmarkRepository;
+import com.pixelverse.repository.CommentLikeRepository;
 import com.pixelverse.repository.CommentRepository;
 import com.pixelverse.repository.OrderRepository;
 import com.pixelverse.repository.PhotoLikeRepository;
+import com.pixelverse.repository.PhotoRatingRepository;
+import com.pixelverse.repository.PhotoReactionRepository;
 import com.pixelverse.repository.PhotoRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -33,19 +40,37 @@ public class PhotoService {
     private final PhotoRepository photoRepository;
     private final PhotoLikeRepository photoLikeRepository;
     private final CommentRepository commentRepository;
+    private final CommentLikeRepository commentLikeRepository;
     private final OrderRepository orderRepository;
     private final CloudinaryUrlService cloudinaryUrlService;
+    private final ReactionService reactionService;
+    private final RatingService ratingService;
+    private final BookmarkRepository bookmarkRepository;
+    private final PhotoReactionRepository photoReactionRepository;
+    private final PhotoRatingRepository photoRatingRepository;
 
     public PhotoService(PhotoRepository photoRepository,
                         PhotoLikeRepository photoLikeRepository,
                         CommentRepository commentRepository,
+                        CommentLikeRepository commentLikeRepository,
                         OrderRepository orderRepository,
-                        CloudinaryUrlService cloudinaryUrlService) {
+                        CloudinaryUrlService cloudinaryUrlService,
+                        ReactionService reactionService,
+                        RatingService ratingService,
+                        BookmarkRepository bookmarkRepository,
+                        PhotoReactionRepository photoReactionRepository,
+                        PhotoRatingRepository photoRatingRepository) {
         this.photoRepository = photoRepository;
         this.photoLikeRepository = photoLikeRepository;
         this.commentRepository = commentRepository;
+        this.commentLikeRepository = commentLikeRepository;
         this.orderRepository = orderRepository;
         this.cloudinaryUrlService = cloudinaryUrlService;
+        this.reactionService = reactionService;
+        this.ratingService = ratingService;
+        this.bookmarkRepository = bookmarkRepository;
+        this.photoReactionRepository = photoReactionRepository;
+        this.photoRatingRepository = photoRatingRepository;
     }
 
     @Transactional
@@ -85,22 +110,34 @@ public class PhotoService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<PhotoResponse> getFeed(String categoryRaw, String search, int page, int size, User viewer) {
+    public PageResponse<PhotoResponse> getFeed(String categoryRaw, String search, int page, int size,
+                                               String sort, User viewer) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 48);
-        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
 
         Category category = Category.from(categoryRaw);
         String query = search == null ? "" : search.trim();
+        boolean mostAppreciated = sort != null
+                && (sort.equalsIgnoreCase("most_appreciated")
+                || sort.equalsIgnoreCase("most-appreciated")
+                || sort.equalsIgnoreCase("appreciated"));
+
         Page<Photo> result;
-        if (category != null && !query.isEmpty()) {
-            result = photoRepository.searchByCategory(category, query, pageable);
-        } else if (category != null) {
-            result = photoRepository.findByCategory(category, pageable);
-        } else if (!query.isEmpty()) {
-            result = photoRepository.search(query, pageable);
+        if (mostAppreciated) {
+            Pageable pageable = PageRequest.of(safePage, safeSize);
+            String searchParam = query.isEmpty() ? null : query;
+            result = photoRepository.findMostAppreciated(category, searchParam, pageable);
         } else {
-            result = photoRepository.findAll(pageable);
+            Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+            if (category != null && !query.isEmpty()) {
+                result = photoRepository.searchByCategory(category, query, pageable);
+            } else if (category != null) {
+                result = photoRepository.findByCategory(category, pageable);
+            } else if (!query.isEmpty()) {
+                result = photoRepository.search(query, pageable);
+            } else {
+                result = photoRepository.findAll(pageable);
+            }
         }
 
         List<PhotoResponse> content = result.getContent().stream()
@@ -165,7 +202,14 @@ public class PhotoService {
         if (orderRepository.existsByPhotoId(id)) {
             throw ApiException.conflict("This photo has order history and cannot be deleted");
         }
-        photoRepository.delete(photo);
+        commentLikeRepository.deleteByPhotoId(id);
+        commentRepository.deleteRepliesByPhotoId(id);
+        commentRepository.deleteByPhotoId(id);
+        photoReactionRepository.deleteByPhotoId(id);
+        bookmarkRepository.deleteByPhotoId(id);
+        photoRatingRepository.deleteByPhotoId(id);
+        photoLikeRepository.deleteByPhotoId(id);
+        photoRepository.deleteById(id);
     }
 
     @Transactional(readOnly = true)
@@ -205,6 +249,13 @@ public class PhotoService {
         boolean liked = viewer != null
                 && photoLikeRepository.existsByUserIdAndPhotoId(viewer.getId(), photo.getId());
 
+        Long viewerId = viewer == null ? null : viewer.getId();
+        ReactionResponse reactions = reactionService.getSummary(photo.getId(), viewerId);
+        boolean bookmarked = viewerId != null
+                && bookmarkRepository.existsByUserIdAndPhotoId(viewerId, photo.getId());
+        RatingSummary ratingSummary = ratingService.getSummary(photo.getId());
+        UserRatingResponse myRating = ratingService.getMyRating(photo.getId(), viewerId);
+
         return new PhotoResponse(
                 photo.getId(),
                 photo.getTitle(),
@@ -227,7 +278,13 @@ public class PhotoService {
                 liked,
                 isOwner,
                 canDownload,
-                purchased);
+                purchased,
+                reactions.counts(),
+                reactions.total(),
+                reactions.userReaction(),
+                bookmarked,
+                ratingSummary,
+                myRating);
     }
 
     private Photo requirePhoto(Long id) {

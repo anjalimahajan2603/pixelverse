@@ -14,6 +14,9 @@ public final class UserDtos {
             UserSummary user,
             long photoCount,
             long totalLikes,
+            long followersCount,
+            long followingCount,
+            boolean isFollowing,
             List<PhotoResponse> photos) {
     }
 }

@@ -42,4 +42,25 @@ public interface PhotoRepository extends JpaRepository<Photo, Long> {
             from Photo p where p.owner.id = :ownerId
             """)
     long sumStorageSavedKBByOwnerId(@Param("ownerId") Long ownerId);
+
+    @Query(value = """
+            select p from Photo p
+            where (:category is null or p.category = :category)
+              and (:search is null
+                   or lower(p.title) like lower(concat('%', :search, '%'))
+                   or lower(coalesce(p.description, '')) like lower(concat('%', :search, '%'))
+                   or lower(coalesce(p.tags, '')) like lower(concat('%', :search, '%')))
+            order by (select count(r) from PhotoReaction r where r.photo = p) desc, p.createdAt desc
+            """,
+            countQuery = """
+                    select count(p) from Photo p
+                    where (:category is null or p.category = :category)
+                      and (:search is null
+                           or lower(p.title) like lower(concat('%', :search, '%'))
+                           or lower(coalesce(p.description, '')) like lower(concat('%', :search, '%'))
+                           or lower(coalesce(p.tags, '')) like lower(concat('%', :search, '%')))
+                    """)
+    Page<Photo> findMostAppreciated(@Param("category") Category category,
+                                    @Param("search") String search,
+                                    Pageable pageable);
 }

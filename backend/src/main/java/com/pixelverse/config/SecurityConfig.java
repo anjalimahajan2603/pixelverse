@@ -43,10 +43,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/users/me/bookmarks").authenticated()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/photos",
                                 "/api/photos/*",
-                                "/api/photos/*/comments").permitAll()
+                                "/api/photos/*/comments",
+                                "/api/photos/*/ratings").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/users/*").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())

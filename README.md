@@ -1,6 +1,6 @@
 # PixelVerse
 
-PixelVerse is a full-stack photo-sharing platform and low-cost stock photography marketplace. Photographers compress images in the browser before upload, showcase their work on a discovery feed, build a following through likes and comments, and sell full-resolution downloads through a test-mode checkout flow.
+PixelVerse is a full-stack photo-sharing platform and low-cost stock photography marketplace. Photographers compress images in the browser before upload, showcase their work on a discovery feed, build a following through reactions, bookmarks, threaded comments and peer ratings, and sell full-resolution downloads through a test-mode checkout flow.
 
 **Monorepo layout:** Spring Boot API in [`/backend`](backend) + React (Vite) app in [`/frontend`](frontend).
 
@@ -65,6 +65,15 @@ PixelVerse is a full-stack photo-sharing platform and low-cost stock photography
   - Uploaded photos table with inline price editing, "Make free", and delete.
 - Deleting a photo is blocked if it has order history (to preserve purchase records).
 
+### Phase 4 — Community, Feedback & Rating System
+- **Reactions:** one reaction per user/photo from `LIKE`, `FIRE`, `CLAP`, or `LOVE`; clicking the same reaction removes it, choosing another switches it. Photo responses include `reactionCounts`, total `appreciationCount`, and the viewer's `userReaction`.
+- **Bookmarks:** authenticated bookmark toggle on every photo plus a newest-first bookmark list endpoint (`GET /api/users/me/bookmarks`).
+- **Threaded comments:** top-level comments and one level of replies (`parentCommentId`). Users can like and report comments; the photo owner can pin/unpin top-level comments. Pinned comments sort first, replies stay chronological, and `@username` mentions link to profiles.
+- **Follow creators:** Follow/Following toggle on creator profiles with live `followersCount`, `followingCount`, and viewer `isFollowing` state.
+- **Structured ratings:** separate five-criteria 1–5 star reviews (Creativity, Composition, Lighting, Visual Quality, Overall) with an optional feedback note. One review per user/photo (resubmitting updates it), owners cannot rate their own photos, and photo responses expose average breakdown and `myRating`.
+- **Most Appreciated feed:** discovery feed can be sorted by `latest` or `most_appreciated` using total reactions.
+- **Photo detail community UI:** interaction bar (reaction picker, bookmark, share link, comment jump), separate rating card and modal, and threaded comment section.
+
 ---
 
 ## Tech stack
@@ -92,14 +101,16 @@ pixelverse/
 │     │  ├─ config/          # SecurityConfig (CORS, JWT filter chain), DataSourceConfig
 │     │  ├─ controller/      # Auth, Photo, User, Order, Dashboard
 │     │  ├─ dto/             # Request/response records per domain
-│     │  ├─ entity/          # User, Photo, Category, LicenseType, PhotoLike, Comment, Order, OrderStatus
+│     │  ├─ entity/          # User, Photo, Category, LicenseType, PhotoLike, Comment, Order, OrderStatus,
+│     │  │                   # ReactionType, PhotoReaction, Bookmark, Follow, PhotoRating, CommentLike
 │     │  ├─ exception/       # ApiException, GlobalExceptionHandler
 │     │  ├─ payment/         # PaymentService, PaymentResult, TestModePaymentService
 │     │  ├─ repository/      # Spring Data repositories
 │     │  ├─ security/        # JwtService, JwtAuthenticationFilter, CustomUserDetailsService, CurrentUserService
-│     │  └─ service/         # Auth, Photo, Interaction, User, Order, Dashboard, CloudinaryUrl
+│     │  └─ service/         # Auth, Photo, Interaction, Reaction, Bookmark, Comment, Follow, Rating,
+│     │                      # User, Order, Dashboard, CloudinaryUrl
 │     ├─ main/resources/application.properties
-│     └─ test/               # Context test + full community/marketplace MockMvc flow (H2)
+│     └─ test/               # Context test + Phase 1–4 MockMvc flows (H2)
 └─ frontend/
    ├─ package.json, vite.config.js, tailwind.config.js, postcss.config.js
    ├─ vercel.json, .env.example, index.html
@@ -107,7 +118,8 @@ pixelverse/
       ├─ main.jsx, App.jsx, index.css
       ├─ api/                # axios client, photos.js, orders.js
       ├─ components/         # Navbar, PhotoCard, MasonryGrid, CategoryPills, SearchBar,
-      │                      # Spinner, Alert, EmptyState, ProtectedRoute, PurchaseModal
+      │                      # Spinner, Alert, EmptyState, ProtectedRoute, PurchaseModal,
+      │                      # PhotoInteractionBar, RatingCard, RatingModal, CommentSection
       ├─ context/            # AuthContext, ThemeContext
       ├─ pages/              # Home, Upload, PhotoDetail, Profile, Login, Register,
       │                      # Purchases, Dashboard, NotFound
@@ -207,15 +219,24 @@ All authenticated endpoints expect `Authorization: Bearer <jwt>`. Errors return 
 | `POST` | `/api/auth/login` | — | Log in with `identifier` (email or username) + `password`; returns `{ token, user }`. |
 | `GET` | `/api/auth/me` | Yes | Current user summary. |
 | `POST` | `/api/photos` | Yes | Save photo metadata + Cloudinary URL (free or paid). |
-| `GET` | `/api/photos` | Public | Paginated feed: `?category=&search=&page=0&size=12`. |
-| `GET` | `/api/photos/{id}` | Public | Photo detail + creator info + viewer state (`liked`, `canDownload`, `purchased`, `isOwner`). |
+| `GET` | `/api/photos` | Public | Paginated feed: `?category=&search=&sort=latest\|most_appreciated&page=0&size=12`. |
+| `GET` | `/api/photos/{id}` | Public | Photo detail + creator info + viewer state (`reactionCounts`, `appreciationCount`, `userReaction`, `bookmarked`, `ratingSummary`, `myRating`, `canDownload`, `purchased`, `isOwner`). |
 | `PATCH` | `/api/photos/{id}` | Owner | Update title/description/category/tags/price/license. |
-| `DELETE` | `/api/photos/{id}` | Owner | Delete photo (blocked with `409` if it has order history). |
-| `POST` | `/api/photos/{id}/like` | Yes | Toggle like; returns `{ likeCount, liked }`. |
-| `GET` | `/api/photos/{id}/comments` | Public | List comments oldest-first. |
-| `POST` | `/api/photos/{id}/comments` | Yes | Add a comment (`{ text }`). |
+| `DELETE` | `/api/photos/{id}` | Owner | Delete photo and community records (blocked with `409` if it has order history). |
+| `POST` | `/api/photos/{id}/like` | Yes | Legacy like toggle; returns `{ likeCount, liked }`. |
+| `POST` | `/api/photos/{id}/reaction` | Yes | Toggle/change reaction `{ type: LIKE\|FIRE\|CLAP\|LOVE }`; returns `{ counts, total, userReaction }`. |
+| `POST` | `/api/photos/{id}/bookmark` | Yes | Toggle bookmark; returns `{ bookmarked }`. |
+| `GET` | `/api/photos/{id}/comments` | Public | Threaded comments with replies; pinned top-level first. |
+| `POST` | `/api/photos/{id}/comments` | Yes | Add comment or reply (`{ content, parentCommentId? }`; legacy `text` accepted). |
+| `POST` | `/api/photos/{id}/comments/{commentId}/pin` | Photo owner | Toggle pin on a top-level comment. |
+| `POST` | `/api/photos/{id}/comments/{commentId}/like` | Yes | Toggle comment like; returns `{ likesCount, liked }`. |
+| `POST` | `/api/photos/{id}/comments/{commentId}/report` | Yes | Report comment; returns `{ reported }`. |
+| `GET` | `/api/photos/{id}/ratings` | Public | Rating averages/count and viewer's `myRating`. |
+| `POST` | `/api/photos/{id}/ratings` | Yes | Create/update rating `{ creativity, composition, lighting, visualQuality, overall, feedbackNote? }`; owner gets `403`. |
 | `GET` | `/api/photos/{id}/download` | Yes | Returns `{ url }` for the full-resolution file with `fl_attachment`. `403` for locked paid photos. |
-| `GET` | `/api/users/{username}` | Public | Creator profile, stats, and uploaded photos. |
+| `GET` | `/api/users/me/bookmarks` | Yes | Bookmarked photos, newest first. |
+| `GET` | `/api/users/{username}` | Public | Creator profile, stats, follower counts, `isFollowing`, and uploaded photos. |
+| `POST` | `/api/users/{username}/follow` | Yes | Toggle follow; returns `{ following, followersCount, followingCount }`. |
 | `POST` | `/api/orders/checkout` | Yes | Create/reuse a `PENDING` test order for `{ photoId }`. |
 | `POST` | `/api/orders/{id}/confirm` | Buyer | Complete the simulated payment (`COMPLETED`), unlocking download. |
 | `GET` | `/api/orders/my-purchases` | Yes | Completed purchases with photo metadata and download URLs. |
@@ -299,7 +320,7 @@ Create the unsigned upload preset as described in local setup. Cloudinary serves
 ## Testing & verification
 
 ```bash
-# Backend: context test + full Phase 1–3 MockMvc flow on H2
+# Backend: context test + full Phase 1–4 MockMvc flows on H2
 cd backend
 ./mvnw clean test
 
@@ -310,6 +331,8 @@ npm run build
 
 `MarketplaceFlowTest` exercises registration/login conflicts, paid photo creation, watermarked public responses, like toggling, comments, download authorization, checkout/confirmation, purchase unlock, dashboard KPIs, price editing, order-history delete protection, and free-photo downloads.
 
+`CommunityFlowTest` exercises reactions and changes, bookmarks, threaded comments/replies, comment likes/reporting, owner pin permissions, follows and counts, five-criteria rating upsert/averages/owner restriction, most-appreciated feed sorting, and cleanup of community records on photo deletion.
+
 ---
 
 ## Notes & limitations
@@ -319,3 +342,4 @@ npm run build
 - **Schema management:** `ddl-auto=update` is used for MVP convenience; switch to Flyway or Liquibase migrations before a production launch.
 - **Refresh tokens:** the JWT is stored in `localStorage` and expires after `JWT_EXPIRATION_MS`; users simply log in again.
 - **Deletion:** photos with existing orders cannot be deleted so buyer purchase history and download access stay intact.
+- **Ratings are separate from likes/reactions:** community ratings use five 1–5 criteria and do not change `likeCount` or `appreciationCount`.

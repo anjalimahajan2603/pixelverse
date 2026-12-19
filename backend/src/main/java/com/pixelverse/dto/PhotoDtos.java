@@ -1,6 +1,8 @@
 package com.pixelverse.dto;
 
 import com.pixelverse.dto.AuthDtos.UserSummary;
+import com.pixelverse.dto.RatingDtos.RatingSummary;
+import com.pixelverse.dto.RatingDtos.UserRatingResponse;
 import com.pixelverse.entity.Category;
 import com.pixelverse.entity.LicenseType;
 import jakarta.validation.constraints.DecimalMin;
@@ -13,6 +15,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 public final class PhotoDtos {
 
@@ -64,7 +67,13 @@ public final class PhotoDtos {
             boolean liked,
             boolean isOwner,
             boolean canDownload,
-            boolean purchased) {
+            boolean purchased,
+            Map<String, Long> reactionCounts,
+            long appreciationCount,
+            String userReaction,
+            boolean bookmarked,
+            RatingSummary ratingSummary,
+            UserRatingResponse myRating) {
     }
 
     public record PageResponse<T>(

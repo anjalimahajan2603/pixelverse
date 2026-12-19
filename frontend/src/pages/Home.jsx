@@ -10,10 +10,15 @@ import SearchBar from '../components/SearchBar'
 import Spinner from '../components/Spinner'
 
 const CATEGORIES = ['Nature', 'Street', 'Minimal', 'Portraits', 'Architecture', 'Travel', 'Other']
+const SORT_OPTIONS = [
+  { value: 'latest', label: 'Latest' },
+  { value: 'most_appreciated', label: 'Most appreciated' },
+]
 const PAGE_SIZE = 12
 
 export default function Home() {
   const [category, setCategory] = useState('')
+  const [sort, setSort] = useState('latest')
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [photos, setPhotos] = useState([])
@@ -46,7 +51,7 @@ export default function Home() {
       setLoadingMore(true)
     }
     setError('')
-    fetchFeed({ page, size: PAGE_SIZE, category, search })
+    fetchFeed({ page, size: PAGE_SIZE, category, search, sort })
       .then((data) => {
         if (cancelled) return
         setPhotos((previous) => (firstPage ? data.content : [...previous, ...data.content]))
@@ -64,11 +69,18 @@ export default function Home() {
     return () => {
       cancelled = true
     }
-  }, [category, search, page, reloadKey])
+  }, [category, search, page, reloadKey, sort])
 
   function handleCategoryChange(next) {
     if (next === category) return
     setCategory(next)
+    setPage(0)
+    setPhotos([])
+  }
+
+  function handleSortChange(next) {
+    if (next === sort) return
+    setSort(next)
     setPage(0)
     setPhotos([])
   }
@@ -125,8 +137,32 @@ export default function Home() {
             <SearchBar value={searchInput} onChange={setSearchInput} />
           </div>
         </div>
-        <div className="mt-4">
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <CategoryPills categories={CATEGORIES} active={category} onChange={handleCategoryChange} />
+          <div
+            className="flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface p-1"
+            role="group"
+            aria-label="Sort discovery feed"
+          >
+            {SORT_OPTIONS.map((option) => {
+              const active = sort === option.value
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => handleSortChange(option.value)}
+                  aria-pressed={active}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-accent/15 text-accent'
+                      : 'text-muted hover:bg-surface-2 hover:text-ink'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         <div className="mt-6">
