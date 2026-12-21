@@ -23,8 +23,8 @@ public class DataSourceConfig {
     @Bean
     public DataSource dataSource(Environment env) {
         String raw = env.getProperty("DATABASE_URL", "").trim();
-        String username = env.getProperty("DATABASE_USER", "");
-        String password = env.getProperty("DATABASE_PASSWORD", "");
+        String username = env.getProperty("DB_USERNAME", env.getProperty("DATABASE_USER", ""));
+        String password = env.getProperty("DB_PASSWORD", env.getProperty("DATABASE_PASSWORD", ""));
         String jdbcUrl = raw;
 
         if (raw.startsWith("postgres://") || raw.startsWith("postgresql://")) {
