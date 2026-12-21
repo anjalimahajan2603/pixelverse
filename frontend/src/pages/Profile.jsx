@@ -72,6 +72,7 @@ export default function Profile() {
   }
 
   const isOwn = user?.username === profile.user.username
+  const profilePhotos = Array.isArray(profile.photos) ? profile.photos : []
 
   async function handleFollow() {
     if (!user) {
@@ -187,7 +188,7 @@ export default function Profile() {
           ) : null}
         </div>
         <div className="mt-4">
-          {profile.photos.length === 0 ? (
+          {profilePhotos.length === 0 ? (
             <EmptyState
               title="No photos yet"
               description={
@@ -204,7 +205,7 @@ export default function Profile() {
               }
             />
           ) : (
-            <MasonryGrid photos={profile.photos} />
+            <MasonryGrid photos={profilePhotos} />
           )}
         </div>
       </section>

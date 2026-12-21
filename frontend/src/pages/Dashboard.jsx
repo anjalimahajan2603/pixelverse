@@ -135,6 +135,9 @@ export default function Dashboard() {
 
   if (!data) return null
 
+  const recentSales = Array.isArray(data.recentSales) ? data.recentSales : []
+  const photos = Array.isArray(data.photos) ? data.photos : []
+
   const kpis = [
     { label: 'Total Uploads', value: data.totalUploads, hint: 'Photos published' },
     { label: 'Storage Saved', value: formatKB(data.storageSavedKB), hint: 'Via auto-compression' },
@@ -197,7 +200,7 @@ export default function Dashboard() {
             <h2 className="text-base font-bold text-ink">Recent sales</h2>
             <p className="mt-0.5 text-xs text-muted">Latest orders across your photos.</p>
           </div>
-          {data.recentSales.length === 0 ? (
+          {recentSales.length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-muted">
               No sales yet. Mark a photo as paid to start selling.
             </p>
@@ -214,7 +217,7 @@ export default function Dashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {data.recentSales.map((sale) => (
+                  {recentSales.map((sale) => (
                     <tr key={sale.orderId}>
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-3">
@@ -260,7 +263,7 @@ export default function Dashboard() {
               Edit pricing or remove photos from the feed.
             </p>
           </div>
-          {data.photos.length === 0 ? (
+          {photos.length === 0 ? (
             <div className="p-5">
               <EmptyState
                 title="No uploads yet"
@@ -285,7 +288,7 @@ export default function Dashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {data.photos.map((photo) => {
+                  {photos.map((photo) => {
                     const isEditing = editing?.id === photo.id
                     const busy = savingId === photo.id || deletingId === photo.id
                     const paid = photo.licenseType === 'PAID'

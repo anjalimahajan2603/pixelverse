@@ -54,8 +54,20 @@ export default function Home() {
     fetchFeed({ page, size: PAGE_SIZE, category, search, sort })
       .then((data) => {
         if (cancelled) return
-        setPhotos((previous) => (firstPage ? data.content : [...previous, ...data.content]))
-        setMeta({ totalElements: data.totalElements, totalPages: data.totalPages, last: data.last })
+        const incoming = Array.isArray(data?.content)
+          ? data.content
+          : Array.isArray(data)
+            ? data
+            : []
+        setPhotos((previous) => {
+          const existing = Array.isArray(previous) ? previous : []
+          return firstPage ? incoming : [...existing, ...incoming]
+        })
+        setMeta({
+          totalElements: Number(data?.totalElements ?? incoming.length),
+          totalPages: Number(data?.totalPages ?? 0),
+          last: data?.last ?? true,
+        })
       })
       .catch((err) => {
         if (cancelled) return
@@ -92,6 +104,8 @@ export default function Home() {
     setPage(0)
     setPhotos([])
   }
+
+  const photoList = Array.isArray(photos) ? photos : []
 
   return (
     <>
@@ -168,7 +182,7 @@ export default function Home() {
         <div className="mt-6">
           {loading ? (
             <Spinner label="Loading photos… the first request may wake the server." />
-          ) : photos.length === 0 ? (
+          ) : photoList.length === 0 ? (
             error ? (
               <div className="space-y-4">
                 <Alert tone="error">{error}</Alert>
@@ -208,7 +222,7 @@ export default function Home() {
                   {error}
                 </Alert>
               ) : null}
-              <MasonryGrid photos={photos} />
+              <MasonryGrid photos={photoList} />
               {!meta.last ? (
                 <div className="flex justify-center pt-2">
                   <button

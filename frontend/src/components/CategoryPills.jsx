@@ -1,5 +1,5 @@
-export default function CategoryPills({ categories, active, onChange }) {
-  const items = ['', ...categories]
+export default function CategoryPills({ categories = [], active, onChange }) {
+  const items = ['', ...(Array.isArray(categories) ? categories : [])]
   return (
     <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
       {items.map((item) => {

@@ -22,7 +22,7 @@ export default function Purchases() {
     setError('')
     fetchPurchases()
       .then((data) => {
-        if (!cancelled) setPurchases(data)
+        if (!cancelled) setPurchases(Array.isArray(data) ? data : [])
       })
       .catch((err) => {
         if (!cancelled) setError(getErrorMessage(err, 'Could not load your purchases.'))
@@ -51,6 +51,8 @@ export default function Purchases() {
     }
   }
 
+  const purchaseList = Array.isArray(purchases) ? purchases : []
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -71,7 +73,7 @@ export default function Purchases() {
       <div className="mt-6">
         {loading ? (
           <Spinner label="Loading your purchases…" />
-        ) : error && purchases.length === 0 ? (
+        ) : error && purchaseList.length === 0 ? (
           <div className="space-y-4">
             <Alert tone="error">{error}</Alert>
             <button
@@ -82,7 +84,7 @@ export default function Purchases() {
               Try again
             </button>
           </div>
-        ) : purchases.length === 0 ? (
+        ) : purchaseList.length === 0 ? (
           <EmptyState
             title="No purchases yet"
             description="Paid photos you unlock will appear here with one-click full-resolution downloads."
@@ -100,7 +102,7 @@ export default function Purchases() {
               </Alert>
             ) : null}
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {purchases.map((purchase) => (
+              {purchaseList.map((purchase) => (
                 <article
                   key={purchase.orderId}
                   className="card overflow-hidden transition hover:border-accent/40"

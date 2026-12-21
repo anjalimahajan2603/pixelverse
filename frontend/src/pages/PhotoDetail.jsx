@@ -91,12 +91,14 @@ export default function PhotoDetail() {
 
   const paid = photo.licenseType === 'PAID'
   const locked = paid && !photo.canDownload
-  const tagList = photo.tags
-    ? photo.tags
-        .split(',')
-        .map((tag) => tag.trim())
-        .filter(Boolean)
-    : []
+  const tagList = Array.isArray(photo.tags)
+    ? photo.tags.map((tag) => String(tag).trim()).filter(Boolean)
+    : typeof photo.tags === 'string' && photo.tags
+      ? photo.tags
+          .split(',')
+          .map((tag) => tag.trim())
+          .filter(Boolean)
+      : []
   const compressionSaved =
     photo.originalSizeKB > 0 && photo.compressedSizeKB > 0
       ? Math.max(

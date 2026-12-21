@@ -1,9 +1,10 @@
 import PhotoCard from './PhotoCard'
 
 export default function MasonryGrid({ photos }) {
+  const items = Array.isArray(photos) ? photos : []
   return (
     <div className="masonry">
-      {photos.map((photo) => (
+      {items.map((photo) => (
         <PhotoCard key={photo.id} photo={photo} />
       ))}
     </div>

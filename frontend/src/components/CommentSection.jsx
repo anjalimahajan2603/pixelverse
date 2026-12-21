@@ -73,7 +73,8 @@ function CommentMeta({ comment, compact = false }) {
 }
 
 function sortTopLevel(list) {
-  return [...list].sort((a, b) => {
+  const safeList = Array.isArray(list) ? list : []
+  return [...safeList].sort((a, b) => {
     const pinDiff = Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned))
     if (pinDiff !== 0) return pinDiff
     return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
@@ -81,6 +82,7 @@ function sortTopLevel(list) {
 }
 
 function patchTree(list, commentId, patch) {
+  if (!Array.isArray(list)) return []
   return list.map((comment) => {
     if (comment.id === commentId) return { ...comment, ...patch }
     if (comment.replies?.length) {
