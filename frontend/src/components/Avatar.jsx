@@ -9,7 +9,7 @@ export default function Avatar({
   textClassName = 'text-body-sm',
   ringClassName = 'border border-outline-variant',
 }) {
-  const displayName = name || user?.username || '?'
+  const displayName = name || user?.displayName || user?.username || '?'
   const imageUrl = src || user?.avatarUrl
   return (
     <span

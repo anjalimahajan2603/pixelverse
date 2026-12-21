@@ -31,11 +31,29 @@ public class User {
     @Column(nullable = false, length = 100)
     private String passwordHash;
 
+    @Column(length = 100)
+    private String displayName;
+
     @Column(length = 500)
     private String bio;
 
+    @Column(length = 120)
+    private String location;
+
+    @Column(length = 120)
+    private String specialty;
+
+    @Column(length = 500)
+    private String websiteUrl;
+
+    @Column(length = 100)
+    private String instagramHandle;
+
     @Column(length = 1000)
     private String avatarUrl;
+
+    @Column(length = 1000)
+    private String coverUrl;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -79,6 +97,14 @@ public class User {
         this.passwordHash = passwordHash;
     }
 
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public void setDisplayName(String displayName) {
+        this.displayName = displayName;
+    }
+
     public String getBio() {
         return bio;
     }
@@ -87,12 +113,52 @@ public class User {
         this.bio = bio;
     }
 
+    public String getLocation() {
+        return location;
+    }
+
+    public void setLocation(String location) {
+        this.location = location;
+    }
+
+    public String getSpecialty() {
+        return specialty;
+    }
+
+    public void setSpecialty(String specialty) {
+        this.specialty = specialty;
+    }
+
+    public String getWebsiteUrl() {
+        return websiteUrl;
+    }
+
+    public void setWebsiteUrl(String websiteUrl) {
+        this.websiteUrl = websiteUrl;
+    }
+
+    public String getInstagramHandle() {
+        return instagramHandle;
+    }
+
+    public void setInstagramHandle(String instagramHandle) {
+        this.instagramHandle = instagramHandle;
+    }
+
     public String getAvatarUrl() {
         return avatarUrl;
     }
 
     public void setAvatarUrl(String avatarUrl) {
         this.avatarUrl = avatarUrl;
+    }
+
+    public String getCoverUrl() {
+        return coverUrl;
+    }
+
+    public void setCoverUrl(String coverUrl) {
+        this.coverUrl = coverUrl;
     }
 
     public Instant getCreatedAt() {

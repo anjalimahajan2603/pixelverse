@@ -4,6 +4,7 @@ import { getErrorMessage } from '../api/client'
 import { fetchProfile, toggleFollow } from '../api/photos'
 import Alert from '../components/Alert'
 import Avatar from '../components/Avatar'
+import EditProfileModal from '../components/EditProfileModal'
 import EmptyState from '../components/EmptyState'
 import Icon from '../components/Icon'
 import MasonryGrid from '../components/MasonryGrid'
@@ -11,9 +12,20 @@ import Spinner from '../components/Spinner'
 import { useAuth } from '../context/AuthContext'
 import { formatCompact, formatDate } from '../utils/format'
 
+function websiteLabel(url) {
+  try {
+    const parsed = new URL(url)
+    const host = parsed.hostname.replace(/^www\./, '')
+    const path = parsed.pathname && parsed.pathname !== '/' ? parsed.pathname.replace(/\/$/, '') : ''
+    return `${host}${path}`
+  } catch {
+    return url
+  }
+}
+
 export default function Profile() {
   const { username } = useParams()
-  const { user, ready } = useAuth()
+  const { user, ready, updateUser } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [profile, setProfile] = useState(null)
@@ -21,6 +33,8 @@ export default function Profile() {
   const [error, setError] = useState('')
   const [followPending, setFollowPending] = useState(false)
   const [actionError, setActionError] = useState('')
+  const [editOpen, setEditOpen] = useState(false)
+  const [notice, setNotice] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
@@ -28,6 +42,8 @@ export default function Profile() {
     let cancelled = false
     setLoading(true)
     setError('')
+    setEditOpen(false)
+    setNotice('')
     fetchProfile(username)
       .then((data) => {
         if (!cancelled) setProfile(data)
@@ -75,10 +91,21 @@ export default function Profile() {
 
   const isOwn = user?.username === profile.user.username
   const profilePhotos = Array.isArray(profile.photos) ? profile.photos : []
-  const displayName = profile.user.username
+  const profileUsername = profile.user.username
+  const displayName = profile.user.displayName || profileUsername
+
+  function handleProfileSaved(updatedUser) {
+    setProfile((previous) =>
+      previous ? { ...previous, user: { ...previous.user, ...updatedUser } } : previous,
+    )
+    updateUser(updatedUser)
+    setEditOpen(false)
+    setActionError('')
+    setNotice('Profile updated successfully.')
+  }
 
   function handleMessage() {
-    const target = `/messages?to=${encodeURIComponent(displayName)}`
+    const target = `/messages?to=${encodeURIComponent(profileUsername)}`
     if (!user) {
       navigate(`/login?redirect=${encodeURIComponent(target)}`)
       return
@@ -129,16 +156,30 @@ export default function Profile() {
         </Link>
       </div>
 
+      {notice ? (
+        <Alert tone="success" className="mb-5" onClose={() => setNotice('')}>
+          {notice}
+        </Alert>
+      ) : null}
+
       <section className="overflow-hidden rounded-xl border border-outline-variant bg-surface-container-low">
         <div className="relative h-36 bg-gradient-to-r from-primary-container/50 via-surface-container-high to-surface-container-low sm:h-48">
-          <div
-            className="absolute inset-0 opacity-40"
-            style={{
-              backgroundImage:
-                'radial-gradient(circle at 20% 40%, rgb(210 187 255 / 0.28), transparent 40%), radial-gradient(circle at 80% 20%, rgb(124 58 237 / 0.35), transparent 45%)',
-            }}
-            aria-hidden="true"
-          />
+          {profile.user.coverUrl ? (
+            <img
+              src={profile.user.coverUrl}
+              alt={`${displayName}'s cover`}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div
+              className="absolute inset-0 opacity-40"
+              style={{
+                backgroundImage:
+                  'radial-gradient(circle at 20% 40%, rgb(210 187 255 / 0.28), transparent 40%), radial-gradient(circle at 80% 20%, rgb(124 58 237 / 0.35), transparent 45%)',
+              }}
+              aria-hidden="true"
+            />
+          )}
         </div>
         <div className="px-gutter-lg pb-gutter-lg sm:px-gutter-xl">
           <div className="-mt-12 flex flex-wrap items-end justify-between gap-gutter-md">
@@ -152,6 +193,17 @@ export default function Profile() {
             <div className="flex flex-wrap items-center gap-gutter-sm pb-1">
               {isOwn ? (
                 <>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      setNotice('')
+                      setEditOpen(true)
+                    }}
+                  >
+                    <Icon name="edit" />
+                    Edit profile
+                  </button>
                   <Link to="/dashboard" className="btn btn-secondary">
                     <Icon name="dashboard" />
                     Creator dashboard
@@ -195,7 +247,49 @@ export default function Profile() {
                   Creator
                 </span>
               </div>
-              <p className="mt-1 font-mono text-mono-sm text-outline">@{displayName}</p>
+              <p className="mt-1 font-mono text-mono-sm text-outline">@{profileUsername}</p>
+              {profile.user.specialty || profile.user.location ? (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {profile.user.specialty ? (
+                    <span className="chip">
+                      <Icon name="auto_awesome" className="text-body-md text-primary" />
+                      {profile.user.specialty}
+                    </span>
+                  ) : null}
+                  {profile.user.location ? (
+                    <span className="chip">
+                      <Icon name="location_on" className="text-body-md text-primary" />
+                      {profile.user.location}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+              {profile.user.websiteUrl || profile.user.instagramHandle ? (
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  {profile.user.websiteUrl ? (
+                    <a
+                      href={profile.user.websiteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 font-body text-body-sm text-primary transition hover:text-primary/80 hover:underline"
+                    >
+                      <Icon name="link" className="text-body-md" />
+                      {websiteLabel(profile.user.websiteUrl)}
+                    </a>
+                  ) : null}
+                  {profile.user.instagramHandle ? (
+                    <a
+                      href={`https://instagram.com/${encodeURIComponent(profile.user.instagramHandle)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 font-body text-body-sm text-primary transition hover:text-primary/80 hover:underline"
+                    >
+                      <Icon name="alternate_email" className="text-body-md" />
+                      @{profile.user.instagramHandle}
+                    </a>
+                  ) : null}
+                </div>
+              ) : null}
               {profile.user.bio ? (
                 <p className="mt-3 whitespace-pre-line font-body text-body-md text-on-surface-variant">
                   {profile.user.bio}
@@ -283,6 +377,13 @@ export default function Profile() {
           )}
         </div>
       </section>
+
+      <EditProfileModal
+        open={editOpen}
+        user={profile.user}
+        onClose={() => setEditOpen(false)}
+        onSaved={handleProfileSaved}
+      />
     </div>
   )
 }

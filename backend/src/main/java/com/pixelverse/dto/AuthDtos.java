@@ -29,8 +29,14 @@ public final class AuthDtos {
     public record UserSummary(
             Long id,
             String username,
+            String displayName,
             String bio,
+            String location,
+            String specialty,
+            String websiteUrl,
+            String instagramHandle,
             String avatarUrl,
+            String coverUrl,
             Instant createdAt) {
     }
 

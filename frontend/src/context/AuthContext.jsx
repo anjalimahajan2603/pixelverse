@@ -62,6 +62,11 @@ export function AuthProvider({ children }) {
     return data.user
   }, [])
 
+  const updateUser = useCallback((nextUser) => {
+    if (!nextUser) return
+    setUser((current) => (current ? { ...current, ...nextUser } : nextUser))
+  }, [])
+
   const logout = useCallback(() => {
     clearSession()
   }, [clearSession])
@@ -75,8 +80,9 @@ export function AuthProvider({ children }) {
       login,
       register,
       logout,
+      updateUser,
     }),
-    [token, user, ready, login, register, logout],
+    [token, user, ready, login, register, logout, updateUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

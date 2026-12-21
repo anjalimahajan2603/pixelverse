@@ -141,7 +141,8 @@ public class MessageService {
     }
 
     private UserSummary toUserSummary(User user) {
-        return new UserSummary(user.getId(), user.getUsername(), user.getBio(),
-                user.getAvatarUrl(), user.getCreatedAt());
+        return new UserSummary(user.getId(), user.getUsername(), user.getDisplayName(), user.getBio(),
+                user.getLocation(), user.getSpecialty(), user.getWebsiteUrl(), user.getInstagramHandle(),
+                user.getAvatarUrl(), user.getCoverUrl(), user.getCreatedAt());
     }
 }

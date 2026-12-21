@@ -152,8 +152,9 @@ public class CommentService {
 
     private CommentResponse toResponse(Comment comment, Set<Long> likedIds, List<Comment> replies) {
         User author = comment.getUser();
-        UserSummary summary = new UserSummary(author.getId(), author.getUsername(), author.getBio(),
-                author.getAvatarUrl(), author.getCreatedAt());
+        UserSummary summary = new UserSummary(author.getId(), author.getUsername(), author.getDisplayName(),
+                author.getBio(), author.getLocation(), author.getSpecialty(), author.getWebsiteUrl(),
+                author.getInstagramHandle(), author.getAvatarUrl(), author.getCoverUrl(), author.getCreatedAt());
         Long parentId = comment.getParentComment() == null ? null : comment.getParentComment().getId();
         List<CommentResponse> replyResponses = replies.stream()
                 .map(reply -> toResponse(reply, likedIds, List.of()))

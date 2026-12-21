@@ -91,8 +91,15 @@ export default function Navbar() {
           >
             <Avatar user={user} className="h-10 w-10" />
             {mobile ? (
-              <span className="max-w-[10rem] truncate font-title text-title-md text-on-surface">
-                @{user.username}
+              <span className="min-w-0 max-w-[10rem]">
+                <span className="block truncate font-title text-title-md text-on-surface">
+                  {user.displayName || `@${user.username}`}
+                </span>
+                {user.displayName ? (
+                  <span className="block truncate font-mono text-mono-sm text-outline">
+                    @{user.username}
+                  </span>
+                ) : null}
               </span>
             ) : null}
           </Link>

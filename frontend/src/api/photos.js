@@ -105,3 +105,15 @@ export async function fetchBookmarks() {
   const { data } = await api.get('/api/users/me/bookmarks')
   return data
 }
+
+export async function updateProfile(payload) {
+  const { data } = await api.put('/api/users/me/profile', payload)
+  return data
+}
+
+export async function uploadProfileImage(kind, file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  const { data } = await api.post(`/api/users/me/${kind}`, formData)
+  return data
+}
