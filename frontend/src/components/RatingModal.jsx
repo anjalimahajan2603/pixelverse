@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getErrorMessage } from '../api/client'
 import { ratePhoto } from '../api/photos'
 import Alert from './Alert'
+import Icon from './Icon'
 
 const CRITERIA = [
   { key: 'creativity', label: 'Creativity' },
@@ -76,7 +77,7 @@ export default function RatingModal({ photo, open, onClose, onRated }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/75 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="rating-title"
@@ -86,13 +87,13 @@ export default function RatingModal({ photo, open, onClose, onRated }) {
         }
       }}
     >
-      <div className="max-h-[90vh] w-full max-w-lg animate-fade-up overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-glow sm:p-6">
+      <div className="max-h-[90vh] w-full max-w-lg animate-fade-up overflow-y-auto rounded-xl border border-outline-variant bg-surface-container p-gutter-lg shadow-glow sm:p-gutter-xl">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 id="rating-title" className="text-lg font-bold text-ink">
-              {photo.myRating ? 'Update your rating' : 'Rate this Photo'}
+            <h2 id="rating-title" className="font-headline text-headline-md text-on-surface">
+              {photo.myRating ? 'Update your rating' : 'Rate this photo'}
             </h2>
-            <p className="mt-0.5 text-xs text-muted">
+            <p className="mt-1 font-body text-body-sm text-on-surface-variant">
               Score each criterion from 1 to 5 stars. One review per photographer per photo.
             </p>
           </div>
@@ -101,21 +102,21 @@ export default function RatingModal({ photo, open, onClose, onRated }) {
             onClick={onClose}
             disabled={submitting}
             aria-label="Close rating form"
-            className="btn btn-ghost h-8 w-8 p-0"
+            className="btn btn-ghost h-9 w-9 shrink-0 p-0"
           >
-            ×
+            <Icon name="close" className="text-body-lg" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <div className="space-y-3">
+        <form onSubmit={handleSubmit} className="mt-5 space-y-gutter-md">
+          <div className="space-y-2.5">
             {CRITERIA.map(({ key, label }) => (
               <div
                 key={key}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface-2 px-3.5 py-3"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-outline-variant bg-surface-container-low px-3.5 py-3"
               >
-                <span className="text-sm font-semibold text-ink">{label}</span>
-                <div className="flex items-center gap-1" role="group" aria-label={`${label} rating`}>
+                <span className="font-title text-title-md text-on-surface">{label}</span>
+                <div className="flex items-center gap-0.5" role="group" aria-label={`${label} rating`}>
                   {[1, 2, 3, 4, 5].map((value) => (
                     <button
                       key={value}
@@ -123,11 +124,13 @@ export default function RatingModal({ photo, open, onClose, onRated }) {
                       onClick={() => setScore(key, value)}
                       aria-label={`${label} ${value} star${value === 1 ? '' : 's'}`}
                       aria-pressed={scores[key] === value}
-                      className={`rounded-lg px-1.5 py-0.5 text-2xl leading-none transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
-                        value <= scores[key] ? 'text-accent' : 'text-line hover:text-muted'
+                      className={`rounded-md p-1 transition duration-state-change ease-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+                        value <= scores[key]
+                          ? 'text-warning'
+                          : 'text-outline-variant hover:text-warning/70'
                       }`}
                     >
-                      ★
+                      <Icon name="star" filled={value <= scores[key]} className="text-title-lg" />
                     </button>
                   ))}
                 </div>
@@ -147,7 +150,9 @@ export default function RatingModal({ photo, open, onClose, onRated }) {
               onChange={(event) => setFeedbackNote(event.target.value)}
               placeholder="Share what stood out or what could be improved…"
             />
-            <p className="mt-1 text-right text-xs text-muted">{feedbackNote.length}/1000</p>
+            <p className="mt-1 text-right font-mono text-mono-sm text-outline">
+              {feedbackNote.length}/1000
+            </p>
           </div>
 
           {error ? (
@@ -156,7 +161,7 @@ export default function RatingModal({ photo, open, onClose, onRated }) {
             </Alert>
           ) : null}
 
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-gutter-sm">
             <button type="button" onClick={onClose} disabled={submitting} className="btn btn-secondary">
               Cancel
             </button>

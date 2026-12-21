@@ -4,6 +4,7 @@ import { getErrorMessage } from '../api/client'
 import { reactToPhoto, toggleBookmark } from '../api/photos'
 import { useAuth } from '../context/AuthContext'
 import Alert from './Alert'
+import Icon from './Icon'
 
 const REACTIONS = [
   { type: 'LIKE', emoji: '❤️', label: 'Like' },
@@ -94,11 +95,11 @@ export default function PhotoInteractionBar({ photo, loginUrl, onPhotoUpdate }) 
   }
 
   return (
-    <div className="card mt-4 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+    <div className="card mt-gutter-md p-gutter-md">
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div className="flex flex-wrap items-center gap-gutter-sm">
           <div
-            className="flex items-center gap-1 rounded-2xl border border-line bg-surface-2 p-1.5"
+            className="flex items-center gap-1 rounded-full border border-outline-variant bg-surface-container-low p-1"
             role="group"
             aria-label="Appreciate this photo"
           >
@@ -114,32 +115,30 @@ export default function PhotoInteractionBar({ photo, loginUrl, onPhotoUpdate }) 
                   aria-pressed={selected}
                   aria-label={`${reaction.label} (${count})`}
                   title={`${reaction.label} · ${count}`}
-                  className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60 ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 font-body text-body-sm transition duration-state-change ease-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60 ${
                     selected
-                      ? 'bg-accent/20 text-accent ring-1 ring-accent/50'
-                      : 'text-muted hover:bg-surface hover:text-ink'
+                      ? 'bg-primary-container/25 text-primary ring-1 ring-primary/50'
+                      : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
                   }`}
                 >
                   <span className="text-base leading-none" aria-hidden="true">
                     {reaction.emoji}
                   </span>
                   {count > 0 ? (
-                    <span className="text-xs font-semibold tabular-nums">{count}</span>
+                    <span className="font-mono text-mono-sm tabular-nums">{count}</span>
                   ) : null}
                 </button>
               )
             })}
           </div>
-          <span className="text-xs font-semibold text-muted">
+          <span className="font-label text-label-md text-on-surface-variant">
             {total} appreciation{total === 1 ? '' : 's'}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={scrollToComments} className="btn btn-secondary py-2 text-xs">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
-              <path d="M21 12a8.5 8.5 0 0 1-12.2 7.6L3 21l1.4-5.8A8.5 8.5 0 1 1 21 12Z" />
-            </svg>
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          <button type="button" onClick={scrollToComments} className="btn btn-secondary py-2">
+            <Icon name="chat_bubble_outline" className="text-body-lg" />
             {photo.commentCount} {photo.commentCount === 1 ? 'Comment' : 'Comments'}
           </button>
 
@@ -148,31 +147,18 @@ export default function PhotoInteractionBar({ photo, loginUrl, onPhotoUpdate }) 
             onClick={handleBookmark}
             disabled={bookmarkPending}
             aria-pressed={photo.bookmarked}
-            className={`btn py-2 text-xs ${
+            className={`btn py-2 ${
               photo.bookmarked
-                ? 'border border-accent/40 bg-accent/10 text-accent'
+                ? 'border border-primary/40 bg-primary-container/15 text-primary'
                 : 'btn-secondary'
             }`}
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill={photo.bookmarked ? 'currentColor' : 'none'}
-              stroke="currentColor"
-              strokeWidth="1.8"
-              className="h-4 w-4"
-            >
-              <path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-3.5L6 21V4.5Z" />
-            </svg>
+            <Icon name="bookmark" filled={Boolean(photo.bookmarked)} className="text-body-lg" />
             {bookmarkPending ? 'Saving…' : photo.bookmarked ? 'Saved' : 'Bookmark'}
           </button>
 
-          <button type="button" onClick={handleShare} className="btn btn-secondary py-2 text-xs">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4">
-              <circle cx="18" cy="5" r="2.5" />
-              <circle cx="6" cy="12" r="2.5" />
-              <circle cx="18" cy="19" r="2.5" />
-              <path d="M8.2 10.8 15.8 6.5M8.2 13.2l7.6 4.3" />
-            </svg>
+          <button type="button" onClick={handleShare} className="btn btn-secondary py-2">
+            <Icon name="share" className="text-body-lg" />
             {shareStatus || 'Share'}
           </button>
         </div>

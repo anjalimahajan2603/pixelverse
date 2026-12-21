@@ -1,71 +1,83 @@
 import { Link } from 'react-router-dom'
-import { formatINR } from '../utils/format'
+import Icon from './Icon'
+import { formatINR, formatCompact } from '../utils/format'
 
 export default function PhotoCard({ photo }) {
-  const paid = photo.licenseType === 'PAID'
+  const paid = photo?.licenseType === 'PAID' || Boolean(photo?.isForSale)
+  const locked = paid && !photo?.canDownload
+  const ratingCount = Number(photo?.ratingSummary?.count || 0)
+  const rating = ratingCount > 0 ? Number(photo.ratingSummary?.overall || 0).toFixed(1) : null
+  const actionHref = paid && !photo?.canDownload ? `/checkout/${photo.id}` : `/photos/${photo.id}`
+
   return (
-    <article className="group overflow-hidden rounded-2xl border border-line bg-surface shadow-glow transition duration-300 hover:-translate-y-0.5 hover:border-accent/40">
-      <Link to={`/photos/${photo.id}`} className="relative block overflow-hidden bg-surface-2">
+    <article className="group relative break-inside-avoid overflow-hidden rounded-lg border border-outline-variant bg-surface-container-low transition-colors duration-state-change ease-state-change hover:border-primary">
+      <Link to={`/photos/${photo.id}`} className="relative block overflow-hidden bg-surface-container-lowest">
         <img
           src={photo.thumbnailUrl || photo.imageUrl}
-          alt={photo.title}
+          alt={photo.title || 'Photograph'}
           loading="lazy"
           decoding="async"
-          className="h-auto w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+          className="block h-auto w-full object-cover transition-transform duration-surface-enter ease-surface-enter group-hover:scale-[1.02]"
         />
-        <span className="absolute left-3 top-3 rounded-full border border-white/10 bg-black/55 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white backdrop-blur">
-          {photo.category}
-        </span>
-        {paid && !photo.canDownload ? (
-          <span className="absolute right-3 top-3 rounded-full border border-white/10 bg-black/55 px-2 py-1 text-[10px] font-medium text-white/90 backdrop-blur">
-            Preview
-          </span>
-        ) : null}
-      </Link>
-      <div className="space-y-3 p-3.5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <Link
-              to={`/photos/${photo.id}`}
-              className="block truncate text-sm font-semibold text-ink transition hover:text-accent"
-            >
-              {photo.title}
-            </Link>
-            <Link
-              to={`/u/${photo.owner.username}`}
-              className="mt-0.5 block truncate text-xs text-muted transition hover:text-ink"
-            >
-              @{photo.owner.username}
-            </Link>
+        {locked ? (
+          <div
+            className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-55"
+            aria-hidden="true"
+          >
+            <span className="-rotate-12 rounded-full border border-on-surface/20 bg-scrim/30 px-gutter-md py-1 font-display text-label-md tracking-widest text-on-surface/70 backdrop-blur-[1px]">
+              PIXELVERSE PREVIEW
+            </span>
           </div>
-          {paid ? (
-            <span className="shrink-0 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-bold text-accent">
-              {formatINR(photo.price)}
-            </span>
-          ) : (
-            <span className="shrink-0 rounded-full bg-accent-2/15 px-2.5 py-1 text-xs font-bold text-accent-2">
-              FREE
-            </span>
-          )}
+        ) : null}
+        <span
+          className={`absolute right-3 top-3 rounded-full border border-outline-variant bg-surface-container-lowest/90 px-2.5 py-1 font-mono text-mono-sm tabular-nums ${
+            paid ? 'text-on-surface' : 'text-primary'
+          }`}
+        >
+          {paid ? formatINR(photo.price) : 'Free'}
+        </span>
+      </Link>
+
+      {paid && !photo?.canDownload ? (
+        <Link
+          to={actionHref}
+          className="absolute bottom-[4.6rem] right-3 inline-flex translate-y-1 items-center gap-1 rounded-full bg-primary-container px-gutter-md py-1.5 font-label text-label-md text-on-primary-container opacity-0 shadow-surface transition duration-state-change ease-state-change hover:opacity-90 focus-visible:translate-y-0 focus-visible:opacity-100 group-hover:translate-y-0 group-hover:opacity-100"
+        >
+          Buy License
+        </Link>
+      ) : (
+        <Link
+          to={`/photos/${photo.id}`}
+          aria-label={`View ${photo.title || 'photo'}`}
+          className="absolute bottom-[4.6rem] right-3 inline-flex h-9 w-9 translate-y-1 items-center justify-center rounded-full border border-outline-variant bg-surface-container-lowest/90 text-on-surface opacity-0 transition duration-state-change ease-state-change hover:border-primary hover:text-primary focus-visible:translate-y-0 focus-visible:opacity-100 group-hover:translate-y-0 group-hover:opacity-100"
+        >
+          <Icon name={paid ? 'shopping_bag' : 'download'} className="text-body-lg" />
+        </Link>
+      )}
+
+      <div className="flex items-center justify-between gap-gutter-sm p-gutter-md">
+        <div className="min-w-0">
+          <Link
+            to={`/photos/${photo.id}`}
+            className="block truncate font-title text-label-lg text-on-surface transition hover:text-primary"
+          >
+            {photo.title}
+          </Link>
+          <Link
+            to={photo.owner?.username ? `/u/${photo.owner.username}` : '#'}
+            className="mt-0.5 block truncate font-body text-body-sm text-outline transition hover:text-on-surface-variant"
+          >
+            @{photo.owner?.username || 'creator'}
+          </Link>
         </div>
-        <div className="flex items-center gap-3 text-xs text-muted">
-          <span className="inline-flex items-center gap-1">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              className="h-3.5 w-3.5"
-            >
-              <path d="M12 20.5s-7.5-4.6-8.9-9.1C2.2 8 4.4 5 7.8 5c2 0 3.3 1.1 4.2 2.4C12.9 6.1 14.2 5 16.2 5c3.4 0 5.6 3 4.7 6.4-1.4 4.5-8.9 9.1-8.9 9.1Z" />
-            </svg>
-            {photo.appreciationCount || 0}
+        <div className="flex shrink-0 items-center gap-gutter-md">
+          <span className="inline-flex items-center gap-gutter-xs font-mono text-mono-sm tabular-nums text-on-surface-variant">
+            <Icon name="favorite" filled className="text-body-md text-primary" />
+            {formatCompact(photo.appreciationCount || photo.likeCount || 0)}
           </span>
-          <span className="inline-flex items-center gap-1">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-3.5 w-3.5">
-              <path d="M21 12a8.5 8.5 0 0 1-12.2 7.6L3 21l1.4-5.8A8.5 8.5 0 1 1 21 12Z" />
-            </svg>
-            {photo.commentCount}
+          <span className="inline-flex items-center gap-gutter-xs font-mono text-mono-sm tabular-nums text-on-surface-variant">
+            <Icon name="star" filled className="text-body-md text-warning" />
+            {rating ?? '—'}
           </span>
         </div>
       </div>

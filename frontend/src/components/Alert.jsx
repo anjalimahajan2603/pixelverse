@@ -1,25 +1,36 @@
+import Icon from './Icon'
+
 export default function Alert({ tone = 'error', children, onClose, className = '' }) {
   if (!children) return null
   const tones = {
-    error: 'border-danger/30 bg-danger/10 text-danger',
-    success: 'border-accent-2/30 bg-accent-2/10 text-accent-2',
-    info: 'border-line bg-surface-2 text-muted',
-    warning: 'border-accent/30 bg-accent/10 text-accent',
+    error: 'border-error/30 bg-error-container/35 text-error',
+    success: 'border-primary/30 bg-primary-container/20 text-primary',
+    info: 'border-outline-variant bg-surface-container text-on-surface-variant',
+    warning: 'border-warning/30 bg-warning/10 text-warning',
+  }
+  const icons = {
+    error: 'error',
+    success: 'check_circle',
+    info: 'info',
+    warning: 'warning',
   }
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm ${tones[tone] || tones.error} ${className}`}
+      className={`flex items-start justify-between gap-3 rounded-md border px-gutter-md py-3 font-body text-body-md ${tones[tone] || tones.error} ${className}`}
     >
-      <div className="min-w-0 whitespace-pre-line break-words">{children}</div>
+      <div className="flex min-w-0 items-start gap-gutter-sm">
+        <Icon name={icons[tone] || 'info'} className="mt-0.5 text-body-lg" />
+        <div className="min-w-0 whitespace-pre-line break-words">{children}</div>
+      </div>
       {onClose ? (
         <button
           type="button"
           onClick={onClose}
           aria-label="Dismiss"
-          className="shrink-0 rounded-md px-1 leading-none opacity-70 transition hover:opacity-100"
+          className="shrink-0 rounded-md p-0.5 opacity-70 transition hover:opacity-100"
         >
-          ×
+          <Icon name="close" className="text-body-lg" />
         </button>
       ) : null}
     </div>

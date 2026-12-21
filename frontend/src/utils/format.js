@@ -8,6 +8,15 @@ export function formatINR(amount) {
   }).format(value)
 }
 
+export function formatCompact(value) {
+  const number = Number(value ?? 0)
+  if (!Number.isFinite(number)) return '0'
+  if (number >= 1000) {
+    return `${(number / 1000).toFixed(number >= 10000 ? 0 : 1).replace(/\.0$/, '')}k`
+  }
+  return String(Math.round(number))
+}
+
 export function formatBytes(bytes) {
   const value = Number(bytes ?? 0)
   if (!Number.isFinite(value) || value <= 0) return '0 KB'
@@ -45,6 +54,44 @@ export function formatDateTime(value) {
     hour: 'numeric',
     minute: '2-digit',
   }).format(date)
+}
+
+export function formatTime(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('en-IN', {
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date)
+}
+
+export function formatConversationTime(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const now = new Date()
+  const sameDay = date.toDateString() === now.toDateString()
+  if (sameDay) return formatTime(date)
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday'
+  return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' }).format(date)
+}
+
+export function formatRelativeTime(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const seconds = Math.max(1, Math.floor((Date.now() - date.getTime()) / 1000))
+  if (seconds < 60) return 'Just now'
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days}d ago`
+  return formatDate(date)
 }
 
 export function initials(name) {

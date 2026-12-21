@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import imageCompression from 'browser-image-compression'
 import { getErrorMessage } from '../api/client'
 import { createPhoto } from '../api/photos'
 import Alert from '../components/Alert'
+import Icon from '../components/Icon'
 import { isCloudinaryConfigured, uploadImageToCloudinary } from '../utils/cloudinary'
 import { formatBytes, savingsPercent } from '../utils/format'
 
@@ -25,6 +26,7 @@ export default function Upload() {
   const [compressing, setCompressing] = useState(false)
   const [optimizeNote, setOptimizeNote] = useState('')
   const [autoOptimize, setAutoOptimize] = useState(true)
+  const [dragActive, setDragActive] = useState(false)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('Nature')
@@ -92,9 +94,7 @@ export default function Upload() {
     }
   }, [rawFile, autoOptimize])
 
-  function handleFileChange(event) {
-    const selected = event.target.files?.[0]
-    event.target.value = ''
+  function acceptFile(selected) {
     if (!selected) return
     if (!selected.type.startsWith('image/')) {
       setError('Please choose an image file (JPG, PNG, WebP, etc.).')
@@ -105,6 +105,18 @@ export default function Upload() {
     setRawFile(selected)
   }
 
+  function handleFileChange(event) {
+    const selected = event.target.files?.[0]
+    event.target.value = ''
+    acceptFile(selected)
+  }
+
+  function handleDrop(event) {
+    event.preventDefault()
+    setDragActive(false)
+    acceptFile(event.dataTransfer?.files?.[0])
+  }
+
   function handleRemove() {
     setRawFile(null)
     setProcessed(null)
@@ -112,7 +124,32 @@ export default function Upload() {
     setError('')
   }
 
+  function toggleSelling() {
+    if (isForSale) {
+      setIsForSale(false)
+      setPrice('')
+    } else {
+      setIsForSale(true)
+    }
+  }
+
   const savings = processed ? savingsPercent(processed.originalBytes, processed.bytes) : 0
+  const tagList = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          tags
+            .split(',')
+            .map((tag) => tag.trim())
+            .filter(Boolean),
+        ),
+      ),
+    [tags],
+  )
+
+  function removeTag(tag) {
+    setTags(tagList.filter((item) => item !== tag).join(', '))
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -147,7 +184,7 @@ export default function Upload() {
         title: title.trim(),
         description: description.trim() || null,
         category,
-        tags: tags.trim() || null,
+        tags: tagList.join(', ') || null,
         imageUrl: uploaded.secure_url,
         originalSizeKB,
         compressedSizeKB,
@@ -164,19 +201,23 @@ export default function Upload() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="page-container">
+      <div className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Create</p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-            Upload a photo
+          <p className="font-label text-label-md uppercase tracking-[0.18em] text-outline">
+            Creator studio
+          </p>
+          <h1 className="mt-1 font-display text-display-md-mobile text-on-surface sm:text-headline-lg">
+            Upload new work
           </h1>
-          <p className="mt-1 text-sm text-muted">
-            Your image is compressed in your browser before it ever leaves your device.
+          <p className="mt-2 max-w-2xl font-body text-body-md text-on-surface-variant">
+            Your photo is compressed in your browser before it ever leaves your device. Paid work
+            is shown as a watermarked preview until a buyer unlocks the original.
           </p>
         </div>
         <Link to="/" className="btn btn-ghost">
-          Back to feed
+          <Icon name="arrow_back" />
+          Back to discovery
         </Link>
       </div>
 
@@ -187,41 +228,45 @@ export default function Upload() {
         </Alert>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="mt-6 grid gap-6 lg:grid-cols-2">
-        <div className="card p-5">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-            1 · Choose &amp; optimize
-          </h2>
-
-          {previewUrl ? (
-            <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface-2">
-              <img
-                src={previewUrl}
-                alt="Selected preview"
-                className="max-h-[26rem] w-full object-contain"
-              />
+      <form onSubmit={handleSubmit} className="mt-6 grid gap-gutter-lg lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+        <div className="space-y-gutter-md">
+          <section className="card p-gutter-lg">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-headline text-title-lg text-on-surface">
+                1 · Choose your photo
+              </h2>
+              {rawFile ? (
+                <span className="font-mono text-mono-sm text-outline">
+                  {formatBytes(rawFile.size)}
+                </span>
+              ) : null}
             </div>
-          ) : (
+
             <label
               htmlFor="photo-file"
-              className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-line bg-surface-2 px-6 py-14 text-center transition hover:border-accent/50"
+              onDragOver={(event) => {
+                event.preventDefault()
+                setDragActive(true)
+              }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={handleDrop}
+              className={`mt-4 flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-gutter-lg py-12 text-center transition duration-state-change ease-state-change ${
+                dragActive
+                  ? 'border-primary bg-primary-container/10'
+                  : 'border-outline-variant bg-surface-container-low hover:border-primary/60'
+              }`}
             >
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-line bg-surface text-accent">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  className="h-6 w-6"
-                >
-                  <path d="M12 16V4M7 9l5-5 5 5" />
-                  <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
-                </svg>
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary-container/20 text-primary">
+                <Icon name={rawFile ? 'image' : 'cloud_upload'} className="text-headline-md" />
               </span>
-              <span className="mt-3 text-sm font-semibold text-ink">
-                Click to choose an image
+              <span className="mt-3 font-title text-title-md text-on-surface">
+                {rawFile ? rawFile.name : 'Drag and drop your photo here'}
               </span>
-              <span className="mt-1 text-xs text-muted">JPG, PNG or WebP · compressed locally first</span>
+              <span className="mt-1 font-body text-body-sm text-on-surface-variant">
+                {rawFile
+                  ? 'Click to choose a different image'
+                  : 'or click to browse · JPG, PNG or WebP'}
+              </span>
               <input
                 id="photo-file"
                 type="file"
@@ -230,91 +275,122 @@ export default function Upload() {
                 className="sr-only"
               />
             </label>
-          )}
 
-          {previewUrl ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <label
-                htmlFor="photo-file-replace"
-                className="btn btn-secondary cursor-pointer py-2 text-xs"
-              >
-                Choose another image
-                <input
-                  id="photo-file-replace"
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                  className="sr-only"
+            {rawFile && previewUrl ? (
+              <div className="mt-4 overflow-hidden rounded-lg border border-outline-variant bg-surface-container-lowest">
+                <img
+                  src={previewUrl}
+                  alt="Selected preview"
+                  className="max-h-[26rem] w-full object-contain"
                 />
-              </label>
+              </div>
+            ) : null}
+
+            {rawFile ? (
+              <div className="mt-3 flex flex-wrap items-center gap-gutter-sm">
+                <button
+                  type="button"
+                  onClick={handleRemove}
+                  disabled={uploading}
+                  className="btn btn-ghost py-2"
+                >
+                  <Icon name="delete" />
+                  Remove image
+                </button>
+                {processed && !compressing ? (
+                  <span className="ml-auto font-body text-body-sm text-on-surface-variant">
+                    {formatBytes(processed.bytes)} will be uploaded
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </section>
+
+          <section className="card p-gutter-lg">
+            <div className="flex items-start justify-between gap-gutter-md">
+              <div>
+                <h2 className="font-headline text-title-lg text-on-surface">
+                  2 · Optimize &amp; compress
+                </h2>
+                <p className="mt-1 font-body text-body-sm text-on-surface-variant">
+                  Targets ~800 KB and resizes the longest edge to 1920 px before uploading.
+                </p>
+              </div>
               <button
                 type="button"
-                className="btn btn-ghost py-2 text-xs"
-                onClick={handleRemove}
+                role="switch"
+                aria-checked={autoOptimize}
+                aria-label="Auto-optimize before upload"
+                onClick={() => setAutoOptimize((value) => !value)}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition duration-state-change ease-state-change ${
+                  autoOptimize ? 'bg-primary-container' : 'bg-surface-container-highest'
+                }`}
               >
-                Remove
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-on-surface transition-all ${
+                    autoOptimize ? 'left-[1.375rem]' : 'left-0.5'
+                  }`}
+                />
               </button>
             </div>
-          ) : null}
 
-          <div className="mt-4 rounded-xl border border-line bg-surface-2 p-4">
-            <label className="flex cursor-pointer items-start gap-3">
-              <input
-                type="checkbox"
-                checked={autoOptimize}
-                onChange={(event) => setAutoOptimize(event.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-amber-500"
-              />
-              <span>
-                <span className="block text-sm font-medium text-ink">
-                  Auto-optimize for fast upload (Recommended)
-                </span>
-                <span className="mt-0.5 block text-xs text-muted">
-                  Targets ~800 KB and resizes to max 1920px before uploading.
-                </span>
-              </span>
-            </label>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              {rawFile && compressing ? (
-                <span className="chip border-accent/30 bg-accent/10 text-accent">
-                  Optimizing image…
-                </span>
-              ) : null}
-              {rawFile && !compressing && processed?.compressed ? (
-                <span className="chip border-accent-2/30 bg-accent-2/10 text-accent-2">
-                  Optimized: {formatBytes(processed.originalBytes)} → {formatBytes(processed.bytes)} (
-                  {savings}% saved)
-                </span>
-              ) : null}
-              {rawFile && !compressing && processed && !processed.compressed ? (
-                <span className="chip">Original: {formatBytes(processed.bytes)}</span>
+            <div className="mt-4 rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md">
+              {!rawFile ? (
+                <p className="flex items-center gap-gutter-sm font-body text-body-sm text-outline">
+                  <Icon name="info" className="text-body-lg" />
+                  Choose an image to see live compression savings.
+                </p>
+              ) : compressing ? (
+                <div className="space-y-3" role="status">
+                  <div className="flex items-center gap-gutter-sm text-primary">
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+                    <span className="font-label text-label-lg">Optimizing your image…</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-surface-container-highest">
+                    <div className="h-full w-1/2 animate-pulse rounded-full bg-primary-container" />
+                  </div>
+                </div>
+              ) : processed?.compressed ? (
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-mono-md text-on-surface-variant">
+                      {formatBytes(processed.originalBytes)} → {formatBytes(processed.bytes)}
+                    </span>
+                    <span className="chip border-primary/30 bg-primary-container/15 text-primary">
+                      {savings}% smaller
+                    </span>
+                  </div>
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-container-highest">
+                    <div
+                      className="h-full rounded-full bg-primary-container transition-all"
+                      style={{ width: `${Math.max(4, 100 - savings)}%` }}
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <p className="mt-2 font-body text-body-sm text-on-surface-variant">
+                    Auto-optimization runs before upload and the compressed file is what gets
+                    stored and delivered.
+                  </p>
+                  {optimizeNote ? (
+                    <p className="mt-1 font-body text-body-sm text-outline">{optimizeNote}</p>
+                  ) : null}
+                </div>
+              ) : processed ? (
+                <div>
+                  <span className="chip">Original: {formatBytes(processed.bytes)}</span>
+                  {optimizeNote ? (
+                    <p className="mt-2 font-body text-body-sm text-outline">{optimizeNote}</p>
+                  ) : null}
+                </div>
               ) : null}
             </div>
-            {optimizeNote ? <p className="mt-2 text-xs text-muted">{optimizeNote}</p> : null}
-          </div>
-
-          {uploading ? (
-            <div className="mt-4">
-              <div className="flex items-center justify-between text-xs text-muted">
-                <span>Uploading to Cloudinary…</span>
-                <span>{uploadProgress}%</span>
-              </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2">
-                <div
-                  className="h-full rounded-full bg-accent transition-all"
-                  style={{ width: `${uploadProgress}%` }}
-                />
-              </div>
-            </div>
-          ) : null}
+          </section>
         </div>
 
-        <div className="card p-5">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-            2 · Photo details
-          </h2>
-          <div className="mt-4 space-y-4">
+        <section className="card p-gutter-lg">
+          <h2 className="font-headline text-title-lg text-on-surface">3 · Photo details</h2>
+
+          <div className="mt-4 space-y-gutter-md">
             <div>
               <label htmlFor="title" className="label">
                 Title *
@@ -328,6 +404,7 @@ export default function Upload() {
                 placeholder="Golden hour over the ridge"
               />
             </div>
+
             <div>
               <label htmlFor="description" className="label">
                 Description
@@ -341,74 +418,95 @@ export default function Upload() {
                 placeholder="Tell the story behind this frame…"
               />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="category" className="label">
-                  Category
-                </label>
-                <select
-                  id="category"
-                  className="input"
-                  value={category}
-                  onChange={(event) => setCategory(event.target.value)}
-                >
-                  {CATEGORIES.map((item) => (
-                    <option key={item} value={item}>
+
+            <div>
+              <span className="label">Category</span>
+              <div className="flex flex-wrap gap-gutter-sm" role="group" aria-label="Photo category">
+                {CATEGORIES.map((item) => {
+                  const active = category === item
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setCategory(item)}
+                      aria-pressed={active}
+                      className={`rounded-full border px-3 py-1.5 font-label text-label-md transition duration-state-change ease-state-change ${
+                        active
+                          ? 'border-primary bg-primary-container text-on-primary-container'
+                          : 'border-outline-variant bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'
+                      }`}
+                    >
                       {item}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label htmlFor="tags" className="label">
-                  Tags
-                </label>
-                <input
-                  id="tags"
-                  className="input"
-                  value={tags}
-                  onChange={(event) => setTags(event.target.value)}
-                  maxLength={500}
-                  placeholder="mountain, sunrise"
-                />
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
-            <div className="rounded-xl border border-line bg-surface-2 p-4">
-              <div className="flex items-center justify-between gap-3">
+            <div>
+              <label htmlFor="tags" className="label">
+                Tags
+              </label>
+              <input
+                id="tags"
+                className="input"
+                value={tags}
+                onChange={(event) => setTags(event.target.value)}
+                maxLength={500}
+                placeholder="mountain, sunrise, iceland (comma separated)"
+              />
+              {tagList.length ? (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {tagList.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => removeTag(tag)}
+                      className="chip transition hover:border-error/50 hover:text-error"
+                      aria-label={`Remove tag ${tag}`}
+                    >
+                      {tag}
+                      <Icon name="close" className="text-body-sm" />
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
+            <div className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md">
+              <div className="flex items-start justify-between gap-gutter-md">
                 <div>
-                  <p className="text-sm font-medium text-ink">Sell this photo</p>
-                  <p className="mt-0.5 text-xs text-muted">
-                    Paid photos show a watermarked preview until purchased.
+                  <p className="font-title text-title-md text-on-surface">Offer for sale</p>
+                  <p className="mt-0.5 font-body text-body-sm text-on-surface-variant">
+                    Paid photos show a watermarked preview until purchased. Free photos can be
+                    downloaded by any signed-in user.
                   </p>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={isForSale}
-                  aria-label="Sell this photo"
-                  onClick={() => {
-                    setIsForSale((value) => !value)
-                    if (isForSale) setPrice('')
-                  }}
-                  className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                    isForSale ? 'bg-accent' : 'bg-line'
+                  aria-label="Offer this photo for sale"
+                  onClick={toggleSelling}
+                  className={`relative h-6 w-11 shrink-0 rounded-full transition duration-state-change ease-state-change ${
+                    isForSale ? 'bg-primary-container' : 'bg-surface-container-highest'
                   }`}
                 >
                   <span
-                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-on-surface transition-all ${
                       isForSale ? 'left-[1.375rem]' : 'left-0.5'
                     }`}
                   />
                 </button>
               </div>
+
               {isForSale ? (
                 <div className="mt-4">
                   <label htmlFor="price" className="label">
-                    Price (INR) *
+                    License price (INR) *
                   </label>
                   <div className="relative">
-                    <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted">
+                    <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-body text-body-md text-outline">
                       ₹
                     </span>
                     <input
@@ -422,13 +520,13 @@ export default function Upload() {
                       placeholder="49"
                     />
                   </div>
-                  <p className="mt-1.5 text-xs text-muted">
-                    Buyers unlock the full-resolution file after checkout (test mode).
+                  <p className="mt-1.5 font-body text-body-sm text-outline">
+                    Buyers unlock the full-resolution file after checkout (sandbox test mode).
                   </p>
                 </div>
               ) : (
-                <p className="mt-3 text-xs text-muted">
-                  Free photos can be downloaded by any signed-in user.
+                <p className="mt-3 font-body text-body-sm text-outline">
+                  This photo will be published under a free community license.
                 </p>
               )}
             </div>
@@ -439,11 +537,27 @@ export default function Upload() {
               </Alert>
             ) : null}
 
+            {uploading ? (
+              <div role="status">
+                <div className="flex items-center justify-between font-body text-body-sm text-on-surface-variant">
+                  <span>Uploading to Cloudinary…</span>
+                  <span className="font-mono text-mono-sm">{uploadProgress}%</span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-container-highest">
+                  <div
+                    className="h-full rounded-full bg-primary-container transition-all"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+              </div>
+            ) : null}
+
             <button
               type="submit"
-              className="btn btn-primary w-full"
+              className="btn btn-primary w-full py-3"
               disabled={uploading || compressing || !rawFile || !cloudReady}
             >
+              <Icon name={uploading ? 'hourglass_top' : 'publish'} />
               {uploading
                 ? `Publishing… ${uploadProgress}%`
                 : compressing
@@ -451,7 +565,7 @@ export default function Upload() {
                   : 'Publish to PixelVerse'}
             </button>
           </div>
-        </div>
+        </section>
       </form>
     </div>
   )

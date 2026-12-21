@@ -31,3 +31,25 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Design reference assets
+.design-ref/
+design-ref/
+stitch_pixelverse_stock_photography_platform.zip
+stitch_pixelverse_stock_photography_platform/
+
+# General generated/build artifacts
+node_modules/
+dist/
+build/
+target/
+
+# Broad environment patterns (keep examples tracked)
+.env
+.env.*
+frontend/.env
+frontend/.env.*
+backend/.env
+backend/.env.*
+!.env.example
+!frontend/.env.example

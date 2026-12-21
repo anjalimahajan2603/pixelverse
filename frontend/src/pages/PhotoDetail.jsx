@@ -3,14 +3,15 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getErrorMessage } from '../api/client'
 import { fetchPhoto, getDownloadUrl } from '../api/photos'
 import Alert from '../components/Alert'
+import Avatar from '../components/Avatar'
 import CommentSection from '../components/CommentSection'
+import Icon from '../components/Icon'
 import PhotoInteractionBar from '../components/PhotoInteractionBar'
-import PurchaseModal from '../components/PurchaseModal'
 import RatingCard from '../components/RatingCard'
 import Spinner from '../components/Spinner'
 import { useAuth } from '../context/AuthContext'
 import { triggerDownload } from '../utils/download'
-import { formatDateTime, formatINR, formatKB, initials } from '../utils/format'
+import { formatBytes, formatDateTime, formatINR, savingsPercent } from '../utils/format'
 
 export default function PhotoDetail() {
   const { id } = useParams()
@@ -23,7 +24,6 @@ export default function PhotoDetail() {
   const [error, setError] = useState('')
   const [downloadPending, setDownloadPending] = useState(false)
   const [downloadError, setDownloadError] = useState('')
-  const [purchaseOpen, setPurchaseOpen] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
@@ -61,7 +61,7 @@ export default function PhotoDetail() {
 
   if (!ready || loading) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="page-container">
         <Spinner label="Loading photo…" />
       </div>
     )
@@ -81,7 +81,7 @@ export default function PhotoDetail() {
               Try again
             </button>
             <Link to="/" className="btn btn-ghost">
-              Back to feed
+              Back to discovery
             </Link>
           </div>
         </div>
@@ -91,6 +91,7 @@ export default function PhotoDetail() {
 
   const paid = photo.licenseType === 'PAID'
   const locked = paid && !photo.canDownload
+  const ownerName = photo.owner?.username || 'creator'
   const tagList = Array.isArray(photo.tags)
     ? photo.tags.map((tag) => String(tag).trim()).filter(Boolean)
     : typeof photo.tags === 'string' && photo.tags
@@ -99,15 +100,7 @@ export default function PhotoDetail() {
           .map((tag) => tag.trim())
           .filter(Boolean)
       : []
-  const compressionSaved =
-    photo.originalSizeKB > 0 && photo.compressedSizeKB > 0
-      ? Math.max(
-          0,
-          Math.round(
-            ((photo.originalSizeKB - photo.compressedSizeKB) / photo.originalSizeKB) * 100,
-          ),
-        )
-      : 0
+  const compressionSaved = savingsPercent(photo.originalSizeKB, photo.compressedSizeKB)
 
   async function handleDownload() {
     if (!user) {
@@ -131,59 +124,73 @@ export default function PhotoDetail() {
       navigate(loginUrl)
       return
     }
-    setPurchaseOpen(true)
+    navigate(`/checkout/${photo.id}`)
   }
 
-  async function refreshPhoto() {
-    try {
-      const photoData = await fetchPhoto(id)
-      setPhoto(photoData)
-    } catch (err) {
-      setDownloadError(getErrorMessage(err, 'Could not refresh photo details. Please reload.'))
+  function handleMessageCreator() {
+    const target = `/messages?to=${encodeURIComponent(ownerName)}`
+    if (!user) {
+      navigate(`/login?redirect=${encodeURIComponent(target)}`)
+      return
     }
+    navigate(target)
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <Link to="/" className="btn btn-ghost -ml-2 mb-4 py-2 text-xs">
+    <div className="page-container">
+      <Link to="/" className="btn btn-ghost -ml-2 mb-4 py-1.5">
+        <Icon name="arrow_back" />
         Back to discovery
       </Link>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        <div>
-          <div className="relative overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className="grid gap-gutter-lg lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-gutter-xl">
+        <div className="min-w-0">
+          <div className="relative overflow-hidden rounded-xl border border-outline-variant bg-surface-container-lowest">
             <img
               src={photo.imageUrl}
               alt={photo.title}
-              className="max-h-[75vh] w-full bg-surface-2 object-contain"
+              className="max-h-[76vh] w-full bg-surface-container-lowest object-contain"
             />
             {locked ? (
-              <span className="absolute left-4 top-4 rounded-full border border-accent/40 bg-black/70 px-3 py-1.5 text-xs font-semibold text-accent backdrop-blur">
-                Watermarked preview
-              </span>
+              <>
+                <div
+                  className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden opacity-[0.16]"
+                  aria-hidden="true"
+                >
+                  <span className="-rotate-[24deg] whitespace-nowrap font-display text-4xl font-bold uppercase tracking-[0.3em] text-on-surface sm:text-5xl">
+                    PixelVerse Preview
+                  </span>
+                </div>
+                <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-on-surface/20 bg-scrim/60 px-gutter-sm py-1.5 font-label text-label-md text-on-surface backdrop-blur">
+                  <Icon name="lock" className="text-body-md" />
+                  Watermarked preview
+                </span>
+              </>
             ) : null}
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted">
-            <span className="chip">{photo.category}</span>
-            <span className="chip">{paid ? `Paid · ${formatINR(photo.price)}` : 'Free license'}</span>
-            <span className="chip">{photo.appreciationCount || 0} appreciations</span>
-            <span className="chip">{photo.commentCount} comments</span>
-            {photo.createdAt ? <span>Published {formatDateTime(photo.createdAt)}</span> : null}
-          </div>
-
-          {compressionSaved > 0 ? (
-            <div className="mt-4 rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 text-xs text-muted">
-              Client-side compression: {formatKB(photo.originalSizeKB)} →{' '}
-              {formatKB(photo.compressedSizeKB)} ({compressionSaved}% saved)
+            <div className="surface-scrim pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-gutter-md">
+              <div className="no-scrollbar flex flex-wrap gap-1.5">
+                <span className="rounded-full border border-on-surface/20 bg-scrim/45 px-2.5 py-1 font-label text-label-sm text-on-surface backdrop-blur">
+                  {photo.category}
+                </span>
+                {paid ? (
+                  <span className="rounded-full border border-primary/30 bg-primary-container/70 px-2.5 py-1 font-label text-label-sm text-white backdrop-blur">
+                    {formatINR(photo.price)}
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-primary/30 bg-scrim/45 px-2.5 py-1 font-label text-label-sm text-primary backdrop-blur">
+                    Free license
+                  </span>
+                )}
+              </div>
+              {photo.originalSizeKB > 0 ? (
+                <span className="hidden shrink-0 rounded-full bg-scrim/45 px-2.5 py-1 font-mono text-mono-sm text-on-surface backdrop-blur sm:inline-flex">
+                  {formatBytes(photo.originalSizeKB * 1024)}
+                </span>
+              ) : null}
             </div>
-          ) : null}
+          </div>
 
-          <PhotoInteractionBar
-            photo={photo}
-            loginUrl={loginUrl}
-            onPhotoUpdate={patchPhoto}
-          />
+          <PhotoInteractionBar photo={photo} loginUrl={loginUrl} onPhotoUpdate={patchPhoto} />
 
           <RatingCard
             photo={photo}
@@ -200,166 +207,214 @@ export default function PhotoDetail() {
           />
         </div>
 
-        <aside className="space-y-5">
-          <div className="card p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h1 className="text-xl font-bold text-ink sm:text-2xl">{photo.title}</h1>
-                <p className="mt-1 text-xs text-muted">
+        <aside className="min-w-0 space-y-gutter-md">
+          <div className="card p-gutter-lg">
+            <div className="flex items-start justify-between gap-gutter-md">
+              <div className="min-w-0">
+                <p className="font-label text-label-md uppercase tracking-[0.18em] text-outline">
+                  {locked ? 'Preview' : paid ? 'Licensed work' : 'Free to download'}
+                </p>
+                <h1 className="mt-1 font-display text-headline-lg text-on-surface">
+                  {photo.title}
+                </h1>
+                <p className="mt-1.5 font-body text-body-sm text-outline">
                   Published {formatDateTime(photo.createdAt)}
                 </p>
               </div>
-              {paid ? (
-                <span className="shrink-0 rounded-full bg-accent/15 px-3 py-1 text-sm font-bold text-accent">
-                  {formatINR(photo.price)}
-                </span>
-              ) : (
-                <span className="shrink-0 rounded-full bg-accent-2/15 px-3 py-1 text-sm font-bold text-accent-2">
-                  FREE
-                </span>
-              )}
+              <span
+                className={`chip shrink-0 ${
+                  paid
+                    ? 'border-primary/30 bg-primary-container/20 text-primary'
+                    : 'border-primary/20 text-primary'
+                }`}
+              >
+                {paid ? formatINR(photo.price) : 'Free'}
+              </span>
             </div>
 
             {photo.description ? (
-              <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted">
+              <p className="mt-4 whitespace-pre-line font-body text-body-md leading-relaxed text-on-surface-variant">
                 {photo.description}
               </p>
             ) : null}
 
             {tagList.length ? (
-              <div className="mt-3 flex flex-wrap gap-1.5">
+              <div className="mt-4 flex flex-wrap gap-1.5">
                 {tagList.map((tag) => (
-                  <span key={tag} className="chip">
+                  <Link key={tag} to={`/?q=${encodeURIComponent(tag)}`} className="chip transition hover:border-primary hover:text-primary">
                     #{tag}
-                  </span>
+                  </Link>
                 ))}
               </div>
             ) : null}
 
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted">
-              <span className="chip">
-                {photo.appreciationCount || 0} appreciation
-                {photo.appreciationCount === 1 ? '' : 's'}
-              </span>
-              <span className="chip">
-                {photo.commentCount} comment{photo.commentCount === 1 ? '' : 's'}
-              </span>
-            </div>
+            <dl className="mt-5 grid grid-cols-2 gap-gutter-sm border-t border-outline-variant pt-4">
+              <div>
+                <dt className="font-label text-label-sm uppercase tracking-wider text-outline">
+                  Appreciations
+                </dt>
+                <dd className="mt-1 font-display text-title-md text-on-surface">
+                  {photo.appreciationCount || 0}
+                </dd>
+              </div>
+              <div>
+                <dt className="font-label text-label-sm uppercase tracking-wider text-outline">
+                  Comments
+                </dt>
+                <dd className="mt-1 font-display text-title-md text-on-surface">
+                  {photo.commentCount || 0}
+                </dd>
+              </div>
+            </dl>
 
-            <div className="mt-5 border-t border-line pt-5">
-              {photo.canDownload ? (
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {photo.purchased ? (
-                      <span className="chip border-accent/30 bg-accent/10 text-accent">
-                        Purchased
-                      </span>
-                    ) : null}
-                    {photo.isOwner ? <span className="chip">Your photo</span> : null}
-                    {!paid ? (
-                      <span className="chip border-accent-2/30 bg-accent-2/10 text-accent-2">
-                        Free download
-                      </span>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleDownload}
-                    disabled={downloadPending}
-                    className="btn btn-primary w-full"
-                  >
-                    {downloadPending
-                      ? 'Preparing download…'
-                      : paid
-                        ? 'Download full resolution'
-                        : 'Download Free'}
-                  </button>
-                  {photo.purchased && !photo.isOwner ? (
-                    <Link to="/purchases" className="btn btn-secondary w-full py-2 text-xs">
-                      View in My Purchases
-                    </Link>
-                  ) : null}
-                  {photo.isOwner ? (
-                    <Link to="/dashboard" className="btn btn-secondary w-full py-2 text-xs">
-                      Manage in dashboard
-                    </Link>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <span className="chip border-accent/30 bg-accent/10 text-accent">
-                    Preview Only (Watermarked)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handlePurchaseClick}
-                    className="btn btn-primary w-full"
-                  >
-                    Purchase to Download · {formatINR(photo.price)}
-                  </button>
-                  <p className="text-xs leading-relaxed text-muted">
-                    This is a watermarked preview. Buy once to unlock the full-resolution file
-                    with an instant download.
-                  </p>
-                </div>
-              )}
-
-              {downloadError ? (
-                <Alert tone="error" className="mt-3" onClose={() => setDownloadError('')}>
-                  {downloadError}
-                </Alert>
-              ) : null}
-
-              {locked ? (
-                <p className="mt-3 text-xs text-muted">
-                  Payments run in test mode — no real money is charged.
+            {compressionSaved > 0 ? (
+              <div className="mt-4 flex items-start gap-gutter-sm rounded-md border border-outline-variant bg-surface-container-low px-3.5 py-3">
+                <Icon name="bolt" className="mt-0.5 text-body-lg text-primary" />
+                <p className="font-body text-body-sm leading-relaxed text-on-surface-variant">
+                  Optimized before upload:{' '}
+                  <span className="font-mono text-mono-sm text-on-surface">
+                    {formatBytes(photo.originalSizeKB * 1024)}
+                  </span>{' '}
+                  →{' '}
+                  <span className="font-mono text-mono-sm text-primary">
+                    {formatBytes(photo.compressedSizeKB * 1024)}
+                  </span>{' '}
+                  ({compressionSaved}% saved)
                 </p>
-              ) : null}
-            </div>
+              </div>
+            ) : null}
           </div>
 
-          <div className="card p-5">
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full bg-accent/15 text-sm font-bold text-accent">
-                {photo.owner.avatarUrl ? (
-                  <img
-                    src={photo.owner.avatarUrl}
-                    alt={photo.owner.username}
-                    className="h-full w-full object-cover"
+          <div className="card p-gutter-lg">
+            {photo.canDownload ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <Icon
+                    name={paid ? 'verified' : 'download_for_offline'}
+                    className="text-title-lg text-primary"
                   />
-                ) : (
-                  initials(photo.owner.username)
-                )}
-              </span>
+                  <h2 className="font-headline text-title-lg text-on-surface">
+                    {paid ? 'License unlocked' : 'Free download'}
+                  </h2>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {photo.purchased ? (
+                    <span className="chip border-primary/30 bg-primary-container/15 text-primary">
+                      Purchased
+                    </span>
+                  ) : null}
+                  {photo.isOwner ? (
+                    <span className="chip border-primary/30 text-primary">Your photo</span>
+                  ) : null}
+                  {!paid ? <span className="chip text-primary">Community license</span> : null}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleDownload}
+                  disabled={downloadPending}
+                  className="btn btn-primary w-full"
+                >
+                  <Icon name="download" />
+                  {downloadPending
+                    ? 'Preparing download…'
+                    : paid
+                      ? 'Download full resolution'
+                      : 'Download free'}
+                </button>
+                {photo.purchased && !photo.isOwner ? (
+                  <Link to="/purchases" className="btn btn-secondary w-full">
+                    <Icon name="folder_open" />
+                    View in My Downloads
+                  </Link>
+                ) : null}
+                {photo.isOwner ? (
+                  <Link to="/dashboard" className="btn btn-secondary w-full">
+                    <Icon name="dashboard" />
+                    Manage in dashboard
+                  </Link>
+                ) : null}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-headline text-title-lg text-on-surface">Standard license</h2>
+                  <span className="font-display text-headline-md text-primary">
+                    {formatINR(photo.price)}
+                  </span>
+                </div>
+                <p className="font-body text-body-sm leading-relaxed text-on-surface-variant">
+                  One-time purchase for this photograph. Unlocks the full-resolution,
+                  unwatermarked file with an instant download.
+                </p>
+                <ul className="space-y-2 font-body text-body-sm text-on-surface-variant">
+                  {[
+                    'Full-resolution original file',
+                    'No watermark after purchase',
+                    'Instant download in My Downloads',
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <Icon name="check_circle" className="mt-0.5 text-body-md text-primary" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" onClick={handlePurchaseClick} className="btn btn-primary w-full">
+                  <Icon name="shopping_bag" />
+                  Buy license — {formatINR(photo.price)}
+                </button>
+                <p className="flex items-start gap-1.5 font-body text-body-sm text-outline">
+                  <Icon name="lock" className="mt-0.5 text-body-md" />
+                  Checkout runs in sandbox test mode. No real money is charged.
+                </p>
+              </div>
+            )}
+
+            {downloadError ? (
+              <Alert tone="error" className="mt-3" onClose={() => setDownloadError('')}>
+                {downloadError}
+              </Alert>
+            ) : null}
+          </div>
+
+          <div className="card p-gutter-lg">
+            <p className="font-label text-label-sm uppercase tracking-[0.18em] text-outline">
+              Photographer
+            </p>
+            <div className="mt-3 flex items-center gap-gutter-sm">
+              <Avatar user={photo.owner} className="h-12 w-12" textClassName="text-title-md" />
               <div className="min-w-0">
                 <Link
-                  to={`/u/${photo.owner.username}`}
-                  className="block truncate text-sm font-semibold text-ink transition hover:text-accent"
+                  to={`/u/${ownerName}`}
+                  className="block truncate font-title text-title-md text-on-surface transition hover:text-primary"
                 >
-                  @{photo.owner.username}
+                  @{ownerName}
                 </Link>
-                <p className="text-xs text-muted">Creator</p>
+                <p className="font-body text-body-sm text-outline">PixelVerse creator</p>
               </div>
             </div>
-            {photo.owner.bio ? (
-              <p className="mt-3 whitespace-pre-line text-sm text-muted">{photo.owner.bio}</p>
+            {photo.owner?.bio ? (
+              <p className="mt-3 whitespace-pre-line font-body text-body-sm leading-relaxed text-on-surface-variant">
+                {photo.owner.bio}
+              </p>
             ) : null}
-            <Link
-              to={`/u/${photo.owner.username}`}
-              className="btn btn-secondary mt-4 w-full py-2 text-xs"
-            >
-              View creator profile
-            </Link>
+            <div className="mt-4 flex flex-wrap gap-gutter-sm">
+              <Link to={`/u/${ownerName}`} className="btn btn-secondary flex-1">
+                View profile
+              </Link>
+              {!photo.isOwner ? (
+                <button
+                  type="button"
+                  onClick={handleMessageCreator}
+                  className="btn btn-secondary flex-1"
+                >
+                  <Icon name="chat_bubble_outline" />
+                  Message
+                </button>
+              ) : null}
+            </div>
           </div>
         </aside>
       </div>
-
-      <PurchaseModal
-        photo={photo}
-        open={purchaseOpen}
-        onClose={() => setPurchaseOpen(false)}
-        onPurchased={refreshPhoto}
-      />
     </div>
   )
 }

@@ -8,7 +8,7 @@ export default function ProtectedRoute({ children }) {
 
   if (!ready) {
     return (
-      <div className="py-20">
+      <div className="page-container">
         <Spinner label="Checking your session…" />
       </div>
     )

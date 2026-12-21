@@ -1,22 +1,25 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo } from 'react'
 
 const ThemeContext = createContext(null)
 
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(() => localStorage.getItem('pv_theme') || 'dark')
-
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem('pv_theme', theme)
-  }, [theme])
+    document.documentElement.classList.add('dark')
+    document.documentElement.dataset.theme = 'dark'
+    try {
+      localStorage.setItem('pv_theme', 'dark')
+    } catch {
+      // Ignore unavailable storage.
+    }
+  }, [])
 
   const value = useMemo(
     () => ({
-      theme,
-      isDark: theme === 'dark',
-      toggleTheme: () => setTheme((current) => (current === 'dark' ? 'light' : 'dark')),
+      theme: 'dark',
+      isDark: true,
+      toggleTheme: () => {},
     }),
-    [theme],
+    [],
   )
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

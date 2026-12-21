@@ -1,53 +1,53 @@
-import { useState } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { useTheme } from '../context/ThemeContext'
-import { initials } from '../utils/format'
+import Avatar from './Avatar'
+import Icon from './Icon'
 
-const linkClass = ({ isActive }) =>
-  `rounded-lg px-3 py-2 text-sm font-medium transition ${
-    isActive ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-surface-2 hover:text-ink'
-  }`
-
-function ThemeButton() {
-  const { isDark, toggleTheme } = useTheme()
-  return (
-    <button
-      type="button"
-      onClick={toggleTheme}
-      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-      title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-      className="btn btn-ghost h-9 w-9 p-0"
-    >
-      {isDark ? (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
-          <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.8 6.8 0 0 0 9.8 9.8Z" />
-        </svg>
-      )}
-    </button>
-  )
-}
+const linkBase =
+  'py-1 font-label text-label-lg transition-colors duration-state-change ease-state-change'
 
 export default function Navbar() {
   const { user, ready, isAuthenticated, logout } = useAuth()
-  const [open, setOpen] = useState(false)
   const navigate = useNavigate()
+  const location = useLocation()
+  const [open, setOpen] = useState(false)
+  const [navSearch, setNavSearch] = useState('')
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const noticesRef = useRef(null)
 
-  const links = [
-    { to: '/', label: 'Discover', end: true },
-    { to: '/upload', label: 'Upload' },
-    ...(isAuthenticated
-      ? [
-          { to: '/dashboard', label: 'Dashboard' },
-          { to: '/purchases', label: 'Purchases' },
-        ]
-      : []),
-  ]
+  const params = new URLSearchParams(location.search)
+  const marketplaceActive = location.pathname === '/' && params.get('sort') === 'most_appreciated'
+
+  useEffect(() => {
+    setOpen(false)
+    setNotificationsOpen(false)
+  }, [location.pathname, location.search])
+
+  useEffect(() => {
+    if (!notificationsOpen) return undefined
+    function handleClick(event) {
+      if (noticesRef.current && !noticesRef.current.contains(event.target)) {
+        setNotificationsOpen(false)
+      }
+    }
+    function handleKey(event) {
+      if (event.key === 'Escape') setNotificationsOpen(false)
+    }
+    document.addEventListener('mousedown', handleClick)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleClick)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [notificationsOpen])
+
+  function handleSearch(event) {
+    event.preventDefault()
+    const query = navSearch.trim()
+    navigate(query ? `/?q=${encodeURIComponent(query)}` : '/')
+    setOpen(false)
+  }
 
   function handleLogout() {
     logout()
@@ -55,11 +55,19 @@ export default function Navbar() {
     navigate('/')
   }
 
+  function navClass({ isActive }) {
+    return `${linkBase} ${
+      isActive
+        ? 'border-b-2 border-primary text-primary'
+        : 'text-on-surface-variant hover:text-on-surface'
+    }`
+  }
+
   function renderAuthControls(mobile = false) {
     if (!ready) {
       return (
         <span
-          className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-accent"
+          className="h-8 w-8 animate-spin rounded-full border-2 border-outline-variant border-t-primary"
           aria-label="Checking session"
         />
       )
@@ -70,117 +78,228 @@ export default function Navbar() {
           <Link
             to={`/u/${user.username}`}
             onClick={() => setOpen(false)}
-            className={`flex items-center gap-2 rounded-xl px-2 py-1.5 transition hover:bg-surface-2 ${
+            className={`flex items-center gap-2 rounded-full p-0.5 transition hover:bg-surface-container ${
               mobile ? 'justify-start' : ''
             }`}
+            aria-label="Your profile"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent/20 text-xs font-bold text-accent">
-              {user.avatarUrl ? (
-                <img src={user.avatarUrl} alt={user.username} className="h-full w-full object-cover" />
-              ) : (
-                initials(user.username)
-              )}
-            </span>
-            <span className="max-w-[9rem] truncate text-sm font-medium text-ink">
-              @{user.username}
-            </span>
+            <Avatar user={user} className="h-10 w-10" />
+            {mobile ? (
+              <span className="max-w-[10rem] truncate font-title text-title-md text-on-surface">
+                @{user.username}
+              </span>
+            ) : null}
           </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className={`btn btn-ghost py-2 text-xs ${mobile ? 'w-full' : 'px-3'}`}
-          >
-            Log out
-          </button>
+          {mobile ? (
+            <div className="mt-3 grid gap-2">
+              <Link to="/dashboard" onClick={() => setOpen(false)} className="btn btn-secondary w-full">
+                <Icon name="dashboard" /> Dashboard
+              </Link>
+              <Link to="/purchases" onClick={() => setOpen(false)} className="btn btn-secondary w-full">
+                <Icon name="download" /> My Downloads
+              </Link>
+              <button type="button" onClick={handleLogout} className="btn btn-ghost w-full">
+                <Icon name="logout" /> Log out
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Log out"
+              title="Log out"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface-container text-on-surface-variant transition hover:bg-surface-container-high hover:text-on-surface"
+            >
+              <Icon name="logout" className="text-title-lg" />
+            </button>
+          )}
         </>
       )
     }
     return (
-      <>
+      <div className={mobile ? 'mt-3 grid gap-2' : 'flex items-center gap-2'}>
         <Link
           to="/login"
           onClick={() => setOpen(false)}
-          className={`btn btn-ghost py-2 ${mobile ? 'w-full' : 'px-3'}`}
+          className={`btn btn-ghost ${mobile ? 'w-full' : 'py-2'}`}
         >
           Log in
         </Link>
         <Link
           to="/register"
           onClick={() => setOpen(false)}
-          className={`btn btn-primary py-2 ${mobile ? 'w-full' : 'px-4'}`}
+          className={`btn btn-primary ${mobile ? 'w-full' : 'py-2'}`}
         >
           Join free
         </Link>
-      </>
+      </div>
+    )
+  }
+
+  function utilityLink(to, icon, label, active = false) {
+    return (
+      <Link
+        to={to}
+        aria-label={label}
+        title={label}
+        className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface-container transition duration-state-change ease-state-change hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+          active ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'
+        }`}
+      >
+        <Icon name={icon} filled={active} className="text-title-lg" />
+      </Link>
     )
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-6">
-          <Link to="/" onClick={() => setOpen(false)} className="flex shrink-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-neutral-950">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
-                <circle cx="12" cy="12" r="9" />
-                <circle cx="12" cy="12" r="3" />
-                <path d="M12 3v6M4.2 7.5l5.2 3M19.8 7.5l-5.2 3M4.2 16.5l5.2-3M19.8 16.5l-5.2-3M12 21v-6" />
-              </svg>
+    <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-lowest/95 backdrop-blur-xl">
+      <div className="mx-auto flex h-20 max-w-[1440px] items-center justify-between gap-gutter-md px-gutter-md sm:px-gutter-lg lg:px-gutter-xl">
+        <div className="flex min-w-0 flex-1 items-center gap-gutter-lg lg:gap-gutter-xl">
+          <Link
+            to="/"
+            className="flex shrink-0 items-center gap-gutter-sm rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            aria-label="PixelVerse home"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-md bg-primary-container text-on-primary-container">
+              <Icon name="camera" className="text-title-lg" />
             </span>
-            <span className="text-lg font-bold tracking-tight text-ink">
-              Pixel<span className="text-accent">Verse</span>
+            <span className="font-display text-headline-md tracking-tight text-on-surface">
+              PixelVerse
             </span>
           </Link>
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
-            {links.map((link) => (
-              <NavLink key={link.to} to={link.to} end={link.end} className={linkClass}>
-                {link.label}
-              </NavLink>
-            ))}
-          </nav>
+
+          <form
+            role="search"
+            onSubmit={handleSearch}
+            className="relative hidden w-full max-w-md items-center rounded-full border border-outline-variant bg-surface-container px-gutter-md py-2 transition-colors duration-state-change ease-state-change focus-within:border-primary md:flex"
+          >
+            <Icon name="search" className="mr-gutter-sm text-body-lg text-outline" />
+            <input
+              type="search"
+              value={navSearch}
+              onChange={(event) => setNavSearch(event.target.value)}
+              aria-label="Search photos, creators, or tags"
+              placeholder="Search photos, creators, tags..."
+              className="w-full border-0 bg-transparent p-0 font-body text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-0"
+            />
+          </form>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <ThemeButton />
-          <div className="hidden items-center gap-2 md:flex">{renderAuthControls()}</div>
+        <nav aria-label="Primary navigation" className="hidden shrink-0 items-center gap-gutter-lg lg:flex">
+          <NavLink to="/" end className={() => `${linkBase} ${!marketplaceActive ? 'border-b-2 border-primary text-primary' : 'text-on-surface-variant hover:text-on-surface'}`}>
+            Explore
+          </NavLink>
+          <Link
+            to="/?sort=most_appreciated"
+            className={`${linkBase} ${
+              marketplaceActive
+                ? 'border-b-2 border-primary text-primary'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+          >
+            Marketplace
+          </Link>
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-gutter-sm sm:gap-gutter-md">
+          <Link
+            to="/upload"
+            className="hidden items-center justify-center gap-gutter-sm rounded-md bg-primary-container px-gutter-md py-2 font-label text-label-lg text-on-primary-container transition duration-state-change ease-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:inline-flex"
+          >
+            <Icon name="cloud_upload" className="text-body-lg" />
+            <span>Upload</span>
+          </Link>
+
+          <div className="hidden items-center gap-gutter-sm sm:flex">
+            {utilityLink(
+              isAuthenticated ? '/messages' : '/login?redirect=%2Fmessages',
+              'chat_bubble',
+              'Messages',
+              location.pathname.startsWith('/messages'),
+            )}
+
+            <div className="relative" ref={noticesRef}>
+              <button
+                type="button"
+                onClick={() => setNotificationsOpen((value) => !value)}
+                aria-label="Notifications"
+                aria-expanded={notificationsOpen}
+                className="relative inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface-container text-on-surface-variant transition hover:bg-surface-container-high hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <Icon name="notifications" className="text-title-lg" />
+              </button>
+              {notificationsOpen ? (
+                <div className="absolute right-0 top-12 w-64 rounded-lg border border-outline-variant bg-surface-container p-gutter-md shadow-surface">
+                  <div className="flex items-center gap-2">
+                    <Icon name="notifications_none" className="text-primary" />
+                    <p className="font-title text-title-md text-on-surface">Notifications</p>
+                  </div>
+                  <p className="mt-2 font-body text-body-sm text-on-surface-variant">
+                    You&apos;re all caught up. New activity on your photos will appear here.
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="hidden items-center gap-gutter-sm md:flex">{renderAuthControls()}</div>
+
           <button
             type="button"
-            className="btn btn-ghost h-9 w-9 p-0 md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface-container text-on-surface-variant transition hover:bg-surface-container-high hover:text-on-surface md:hidden"
             aria-label="Toggle navigation"
             aria-expanded={open}
             onClick={() => setOpen((value) => !value)}
           >
-            {open ? (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            ) : (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
-                <path d="M4 7h16M4 12h16M4 17h16" />
-              </svg>
-            )}
+            <Icon name={open ? 'close' : 'menu'} className="text-title-lg" />
           </button>
         </div>
       </div>
 
       {open ? (
-        <div className="border-t border-line bg-surface px-4 py-4 md:hidden">
-          <nav className="flex flex-col gap-1" aria-label="Mobile">
-            {links.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.end}
-                onClick={() => setOpen(false)}
-                className={linkClass}
-              >
-                {link.label}
-              </NavLink>
-            ))}
+        <div className="border-t border-outline-variant bg-surface-container-low px-gutter-md py-gutter-md md:hidden">
+          <form
+            role="search"
+            onSubmit={handleSearch}
+            className="mb-3 flex items-center rounded-full border border-outline-variant bg-surface-container px-gutter-md py-2 focus-within:border-primary"
+          >
+            <Icon name="search" className="mr-gutter-sm text-body-lg text-outline" />
+            <input
+              type="search"
+              value={navSearch}
+              onChange={(event) => setNavSearch(event.target.value)}
+              aria-label="Search photos"
+              placeholder="Search photos, creators, tags..."
+              className="w-full border-0 bg-transparent p-0 font-body text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-0"
+            />
+          </form>
+          <nav className="grid gap-1" aria-label="Mobile navigation">
+            <NavLink to="/" end onClick={() => setOpen(false)} className={navClass}>
+              Explore
+            </NavLink>
+            <Link
+              to="/?sort=most_appreciated"
+              onClick={() => setOpen(false)}
+              className={`${linkBase} text-on-surface-variant hover:text-on-surface`}
+            >
+              Marketplace
+            </Link>
+            <Link
+              to="/upload"
+              onClick={() => setOpen(false)}
+              className={`${linkBase} text-on-surface-variant hover:text-on-surface`}
+            >
+              Upload Photo
+            </Link>
+            <Link
+              to={isAuthenticated ? '/messages' : '/login?redirect=%2Fmessages'}
+              onClick={() => setOpen(false)}
+              className={`${linkBase} text-on-surface-variant hover:text-on-surface`}
+            >
+              Messages
+            </Link>
           </nav>
-          <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
-            {renderAuthControls(true)}
-          </div>
+          {renderAuthControls(true)}
         </div>
       ) : null}
     </header>

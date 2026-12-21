@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { getErrorMessage } from '../api/client'
 import Alert from '../components/Alert'
+import Icon from '../components/Icon'
 import { useAuth } from '../context/AuthContext'
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_.]+$/
@@ -67,88 +68,130 @@ export default function Register() {
       : '/login'
 
   return (
-    <div className="mx-auto flex max-w-md flex-col px-4 py-12 sm:px-6">
-      <div className="card p-6 sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Join PixelVerse</p>
-        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-ink">Create your account</h1>
-        <p className="mt-1 text-sm text-muted">
-          Offload storage bloat, share your photography and start selling.
-        </p>
+    <div className="page-container flex justify-center">
+      <div className="grid w-full max-w-5xl overflow-hidden rounded-xl border border-outline-variant bg-surface-container-low lg:grid-cols-[0.95fr_1.05fr]">
+        <aside className="relative hidden flex-col justify-between overflow-hidden bg-surface-container p-gutter-xl lg:flex">
+          <div
+            className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-primary-container/30 blur-3xl"
+            aria-hidden="true"
+          />
+          <div className="relative">
+            <Link to="/" className="flex items-center gap-2">
+              <span className="flex h-9 w-9 items-center justify-center rounded-md bg-primary-container text-on-primary-container">
+                <Icon name="camera" className="text-title-lg" />
+              </span>
+              <span className="font-display text-headline-md text-on-surface">PixelVerse</span>
+            </Link>
+            <h2 className="mt-10 font-display text-display-md-mobile text-on-surface">
+              Share your vision. Keep your originals light.
+            </h2>
+            <p className="mt-3 font-body text-body-md text-on-surface-variant">
+              Create a free account to publish photos, build a following and sell licenses with
+              instant delivery.
+            </p>
+          </div>
+          <div className="relative mt-10 rounded-lg border border-outline-variant bg-surface-container-low p-gutter-md">
+            <div className="flex items-center gap-2 text-primary">
+              <Icon name="bolt" className="text-body-lg" />
+              <span className="font-title text-label-lg">Built-in compression</span>
+            </div>
+            <p className="mt-1.5 font-body text-body-sm text-on-surface-variant">
+              Upload faster and save storage without leaving your browser.
+            </p>
+          </div>
+        </aside>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div>
-            <label htmlFor="username" className="label">
-              Username
-            </label>
-            <input
-              id="username"
-              className="input"
-              autoComplete="username"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              maxLength={30}
-              placeholder="anjali_shoots"
-            />
-            <p className="mt-1.5 text-xs text-muted">Letters, numbers, underscores and dots.</p>
-          </div>
-          <div>
-            <label htmlFor="email" className="label">
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              className="input"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="you@example.com"
-            />
-          </div>
-          <div>
-            <label htmlFor="password" className="label">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              className="input"
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="At least 6 characters"
-            />
-          </div>
-          <div>
-            <label htmlFor="confirmPassword" className="label">
-              Confirm password
-            </label>
-            <input
-              id="confirmPassword"
-              type="password"
-              className="input"
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              placeholder="Repeat your password"
-            />
-          </div>
-          {error ? (
-            <Alert tone="error" onClose={() => setError('')}>
-              {error}
-            </Alert>
-          ) : null}
-          <button type="submit" className="btn btn-primary w-full" disabled={submitting}>
-            {submitting ? 'Creating account…' : 'Create account'}
-          </button>
-        </form>
+        <div className="p-gutter-lg sm:p-gutter-xl">
+          <p className="font-label text-label-md uppercase tracking-[0.18em] text-primary">
+            Join PixelVerse
+          </p>
+          <h1 className="mt-2 font-display text-headline-lg text-on-surface">
+            Create your account
+          </h1>
+          <p className="mt-2 font-body text-body-md text-on-surface-variant">
+            It only takes a minute to start sharing and selling your photography.
+          </p>
 
-        <p className="mt-5 text-center text-sm text-muted">
-          Already have an account?{' '}
-          <Link to={loginLink} className="font-semibold text-accent transition hover:underline">
-            Log in
-          </Link>
-        </p>
+          <form onSubmit={handleSubmit} className="mt-7 space-y-gutter-md">
+            <div>
+              <label htmlFor="username" className="label">
+                Username
+              </label>
+              <input
+                id="username"
+                className="input"
+                autoComplete="username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                maxLength={30}
+                placeholder="anjali_shoots"
+              />
+              <p className="mt-1.5 font-body text-body-sm text-outline">
+                Letters, numbers, underscores and dots. 3–30 characters.
+              </p>
+            </div>
+            <div>
+              <label htmlFor="email" className="label">
+                Email
+              </label>
+              <input
+                id="email"
+                type="email"
+                className="input"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="you@example.com"
+              />
+            </div>
+            <div className="grid gap-gutter-md sm:grid-cols-2">
+              <div>
+                <label htmlFor="password" className="label">
+                  Password
+                </label>
+                <input
+                  id="password"
+                  type="password"
+                  className="input"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="At least 6 characters"
+                />
+              </div>
+              <div>
+                <label htmlFor="confirmPassword" className="label">
+                  Confirm password
+                </label>
+                <input
+                  id="confirmPassword"
+                  type="password"
+                  className="input"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  placeholder="Repeat password"
+                />
+              </div>
+            </div>
+            {error ? (
+              <Alert tone="error" onClose={() => setError('')}>
+                {error}
+              </Alert>
+            ) : null}
+            <button type="submit" className="btn btn-primary w-full py-3" disabled={submitting}>
+              {submitting ? 'Creating account…' : 'Create account'}
+              {!submitting ? <Icon name="arrow_forward" /> : null}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center font-body text-body-sm text-on-surface-variant">
+            Already have an account?{' '}
+            <Link to={loginLink} className="font-medium text-primary transition hover:underline">
+              Log in
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   )
