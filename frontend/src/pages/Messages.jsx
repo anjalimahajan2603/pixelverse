@@ -4,6 +4,7 @@ import { getErrorMessage } from '../api/client'
 import {
   fetchConversations,
   fetchMessages,
+  markConversationRead as markConversationReadRequest,
   sendMessage,
   startConversation,
 } from '../api/messages'
@@ -13,6 +14,10 @@ import EmptyState from '../components/EmptyState'
 import Icon from '../components/Icon'
 import Spinner from '../components/Spinner'
 import { useAuth } from '../context/AuthContext'
+import {
+  formatUnreadCount,
+  useUnreadMessages,
+} from '../context/UnreadMessagesContext'
 import {
   formatConversationTime,
   formatDate,
@@ -38,6 +43,7 @@ function sortConversations(list) {
 
 export default function Messages() {
   const { user } = useAuth()
+  const { refreshUnread, setUnreadCount } = useUnreadMessages()
   const [searchParams, setSearchParams] = useSearchParams()
   const targetUsername = searchParams.get('to')
 
@@ -53,6 +59,9 @@ export default function Messages() {
   const [threadError, setThreadError] = useState('')
   const [threadReloadKey, setThreadReloadKey] = useState(0)
   const [mobileView, setMobileView] = useState('list')
+  const [desktopLayout, setDesktopLayout] = useState(() =>
+    window.matchMedia('(min-width: 1024px)').matches,
+  )
 
   const [search, setSearch] = useState('')
   const [draft, setDraft] = useState('')
@@ -61,6 +70,17 @@ export default function Messages() {
 
   const scrollRef = useRef(null)
   const startingRef = useRef('')
+  const seenIncomingIdsRef = useRef(new Set())
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 1024px)')
+    function handleChange(event) {
+      setDesktopLayout(event.matches)
+    }
+    setDesktopLayout(mediaQuery.matches)
+    mediaQuery.addEventListener('change', handleChange)
+    return () => mediaQuery.removeEventListener('change', handleChange)
+  }, [])
 
   const loadConversations = useCallback(async (showSpinner = false) => {
     if (showSpinner) setLoadingConversations(true)
@@ -83,6 +103,23 @@ export default function Messages() {
       if (showSpinner) setLoadingConversations(false)
     }
   }, [])
+
+  const markThreadRead = useCallback(
+    async (conversationId) => {
+      try {
+        const data = await markConversationReadRequest(conversationId)
+        setUnreadCount(Math.max(0, Number(data?.unreadCount) || 0))
+        setConversations((previous) =>
+          previous.map((item) =>
+            item.id === conversationId ? { ...item, unreadCount: 0 } : item,
+          ),
+        )
+      } catch {
+        // Loading messages already marks this thread read on the server.
+      }
+    },
+    [setUnreadCount],
+  )
 
   useEffect(() => {
     loadConversations(true)
@@ -139,6 +176,8 @@ export default function Messages() {
     }
   }, [targetUsername, user, setSearchParams])
 
+  const threadVisible = desktopLayout || mobileView === 'thread'
+
   useEffect(() => {
     if (!selectedId) {
       setMessages([])
@@ -146,8 +185,13 @@ export default function Messages() {
       setThreadError('')
       return undefined
     }
+    if (!threadVisible) {
+      setLoadingMessages(false)
+      return undefined
+    }
     let cancelled = false
     let firstLoad = true
+    seenIncomingIdsRef.current = new Set()
     setMessages([])
     setDraft('')
     setComposerError('')
@@ -158,13 +202,21 @@ export default function Messages() {
       try {
         const data = await fetchMessages(selectedId)
         if (cancelled) return
-        setMessages(Array.isArray(data) ? data : [])
+        const list = Array.isArray(data) ? data : []
+        setMessages(list)
+        const incoming = list.filter((message) => message.sender?.id !== user?.id)
+        const seen = seenIncomingIdsRef.current
+        const hasNewIncoming = incoming.some((message) => !seen.has(message.id))
+        incoming.forEach((message) => seen.add(message.id))
         setThreadError('')
         setConversations((previous) =>
           previous.map((item) =>
             item.id === selectedId ? { ...item, unreadCount: 0 } : item,
           ),
         )
+        if (firstLoad || hasNewIncoming) {
+          markThreadRead(selectedId)
+        }
       } catch (err) {
         if (cancelled || !firstLoad) return
         setThreadError(getErrorMessage(err, 'Could not load this conversation.'))
@@ -186,7 +238,7 @@ export default function Messages() {
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [selectedId, user?.id, threadReloadKey])
+  }, [selectedId, user?.id, threadReloadKey, threadVisible, markThreadRead])
 
   useEffect(() => {
     if (!scrollRef.current) return
@@ -246,6 +298,7 @@ export default function Messages() {
           ),
         ),
       )
+      refreshUnread()
     } catch (err) {
       setComposerError(getErrorMessage(err, 'Could not send your message. Please try again.'))
     } finally {
@@ -358,7 +411,13 @@ export default function Messages() {
                           <Avatar user={other} className="h-11 w-11" />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-baseline justify-between gap-2">
-                              <span className="truncate font-title text-title-md text-on-surface">
+                              <span
+                                className={`truncate font-title text-title-md ${
+                                  unread > 0
+                                    ? 'font-bold text-on-surface'
+                                    : 'text-on-surface'
+                                }`}
+                              >
                                 {other.username || 'Creator'}
                               </span>
                               <span className="shrink-0 font-body text-body-sm text-outline">
@@ -370,14 +429,19 @@ export default function Messages() {
                             <div className="mt-1 flex items-center justify-between gap-2">
                               <span
                                 className={`truncate font-body text-body-sm ${
-                                  unread > 0 ? 'text-on-surface' : 'text-on-surface-variant'
+                                  unread > 0
+                                    ? 'font-medium text-on-surface'
+                                    : 'text-on-surface-variant'
                                 }`}
                               >
                                 {conversation.lastMessage || 'Start the conversation'}
                               </span>
                               {unread > 0 ? (
-                                <span className="inline-flex min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-primary-container px-1.5 py-0.5 font-mono text-mono-sm text-white">
-                                  {unread}
+                                <span
+                                  aria-label={`${unread} unread ${unread === 1 ? 'message' : 'messages'}`}
+                                  className="inline-flex h-[1.25rem] min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-red-500 px-1 font-mono text-[10px] font-bold leading-none text-white"
+                                >
+                                  {formatUnreadCount(unread)}
                                 </span>
                               ) : null}
                             </div>

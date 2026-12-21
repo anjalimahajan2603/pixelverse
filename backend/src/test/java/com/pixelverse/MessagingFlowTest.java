@@ -15,6 +15,7 @@ import java.util.Map;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -85,6 +86,11 @@ class MessagingFlowTest {
                 .andExpect(jsonPath("$[0].lastMessage").value("Hello Bob!"))
                 .andExpect(jsonPath("$[0].unreadCount").value(1));
 
+        mockMvc.perform(get("/api/messages/unread-count")
+                        .header("Authorization", "Bearer " + bobToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(1));
+
         mockMvc.perform(get("/api/messages/conversations/" + conversationId + "/messages")
                         .header("Authorization", "Bearer " + carolToken))
                 .andExpect(status().isForbidden());
@@ -100,18 +106,37 @@ class MessagingFlowTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].unreadCount").value(0));
 
+        mockMvc.perform(get("/api/messages/unread-count")
+                        .header("Authorization", "Bearer " + bobToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(0));
+
         mockMvc.perform(post("/api/messages/conversations/" + conversationId + "/messages")
                         .header("Authorization", "Bearer " + bobToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("content", "Hi Alice!"))))
                 .andExpect(status().isCreated());
 
+        mockMvc.perform(get("/api/messages/unread-count")
+                        .header("Authorization", "Bearer " + aliceToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(1));
+
+        mockMvc.perform(patch("/api/messages/conversations/" + conversationId + "/read")
+                        .header("Authorization", "Bearer " + carolToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/api/messages/conversations/" + conversationId + "/read")
+                        .header("Authorization", "Bearer " + aliceToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(0));
+
         mockMvc.perform(get("/api/messages/conversations")
                         .header("Authorization", "Bearer " + aliceToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].otherUser.username").value("msg_bob"))
                 .andExpect(jsonPath("$[0].lastMessage").value("Hi Alice!"))
-                .andExpect(jsonPath("$[0].unreadCount").value(1));
+                .andExpect(jsonPath("$[0].unreadCount").value(0));
     }
 
     private String register(String username, String email) throws Exception {

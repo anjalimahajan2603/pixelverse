@@ -5,6 +5,7 @@ import com.pixelverse.dto.MessageDtos.ConversationResponse;
 import com.pixelverse.dto.MessageDtos.MessageResponse;
 import com.pixelverse.dto.MessageDtos.SendMessageRequest;
 import com.pixelverse.dto.MessageDtos.StartConversationRequest;
+import com.pixelverse.dto.MessageDtos.UnreadCountResponse;
 import com.pixelverse.entity.Conversation;
 import com.pixelverse.entity.Message;
 import com.pixelverse.entity.User;
@@ -63,10 +64,22 @@ public class MessageService {
         return toConversationResponse(conversation, current);
     }
 
+    @Transactional(readOnly = true)
+    public UnreadCountResponse getUnreadCount(User current) {
+        return new UnreadCountResponse(messageRepository.countUnreadForUser(current.getId()));
+    }
+
+    @Transactional
+    public UnreadCountResponse markConversationRead(User current, Long conversationId) {
+        Conversation conversation = requireConversationForUser(current, conversationId);
+        messageRepository.markRead(conversation.getId(), current.getId(), Instant.now());
+        return getUnreadCount(current);
+    }
+
     @Transactional
     public List<MessageResponse> getMessages(User current, Long conversationId) {
         Conversation conversation = requireConversationForUser(current, conversationId);
-        messageRepository.markRead(conversation.getId(), current.getId());
+        messageRepository.markRead(conversation.getId(), current.getId(), Instant.now());
         return messageRepository.findByConversationIdWithSender(conversation.getId()).stream()
                 .map(this::toMessageResponse)
                 .toList();

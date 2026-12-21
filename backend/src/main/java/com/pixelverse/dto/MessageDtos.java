@@ -34,4 +34,7 @@ public final class MessageDtos {
             String content,
             Instant createdAt) {
     }
+
+    public record UnreadCountResponse(long unreadCount) {
+    }
 }

@@ -17,7 +17,9 @@ import java.time.Instant;
 @Entity
 @Table(name = "messages", indexes = {
         @Index(name = "idx_messages_conversation", columnList = "conversation_id"),
-        @Index(name = "idx_messages_sender", columnList = "sender_id")
+        @Index(name = "idx_messages_sender", columnList = "sender_id"),
+        @Index(name = "idx_messages_conversation_read", columnList = "conversation_id,is_read"),
+        @Index(name = "idx_messages_sender_read", columnList = "sender_id,is_read")
 })
 public class Message {
 
@@ -38,6 +40,9 @@ public class Message {
 
     @Column(name = "is_read", nullable = false, columnDefinition = "boolean default false")
     private boolean read = false;
+
+    @Column(name = "read_at")
+    private Instant readAt;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -87,6 +92,14 @@ public class Message {
 
     public void setRead(boolean read) {
         this.read = read;
+    }
+
+    public Instant getReadAt() {
+        return readAt;
+    }
+
+    public void setReadAt(Instant readAt) {
+        this.readAt = readAt;
     }
 
     public Instant getCreatedAt() {

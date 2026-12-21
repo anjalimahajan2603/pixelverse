@@ -108,10 +108,16 @@ export default {
           '0%': { backgroundPosition: '-600px 0' },
           '100%': { backgroundPosition: '600px 0' },
         },
+        unreadPop: {
+          '0%': { opacity: '0', transform: 'scale(0.7)' },
+          '60%': { opacity: '1', transform: 'scale(1.15)' },
+          '100%': { opacity: '1', transform: 'scale(1)' },
+        },
       },
       animation: {
         'fade-up': 'fadeUp 0.22s cubic-bezier(0.2, 0, 0, 1) both',
         shimmer: 'shimmer 1.4s linear infinite',
+        'unread-pop': 'unreadPop 0.18s ease-out both',
       },
     },
   },

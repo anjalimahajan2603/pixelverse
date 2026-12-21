@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import {
+  formatUnreadCount,
+  unreadMessagesAriaLabel,
+  useUnreadMessages,
+} from '../context/UnreadMessagesContext'
 import Avatar from './Avatar'
 import Icon from './Icon'
 
@@ -9,6 +14,7 @@ const linkBase =
 
 export default function Navbar() {
   const { user, ready, isAuthenticated, logout } = useAuth()
+  const { unreadCount } = useUnreadMessages()
   const navigate = useNavigate()
   const location = useLocation()
   const [open, setOpen] = useState(false)
@@ -136,17 +142,29 @@ export default function Navbar() {
     )
   }
 
-  function utilityLink(to, icon, label, active = false) {
+  function utilityLink(to, icon, label, active = false, count = 0) {
+    const badgeCount = Math.max(0, Number(count) || 0)
+    const accessibleLabel = badgeCount > 0 ? unreadMessagesAriaLabel(badgeCount) : label
     return (
       <Link
         to={to}
-        aria-label={label}
-        title={label}
+        aria-label={accessibleLabel}
+        title={accessibleLabel}
         className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface-container transition duration-state-change ease-state-change hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
           active ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'
         }`}
       >
-        <Icon name={icon} filled={active} className="text-title-lg" />
+        <span className="relative inline-flex">
+          <Icon name={icon} filled={active} className="text-title-lg" />
+          {badgeCount > 0 ? (
+            <span
+              key={badgeCount}
+              className="absolute -right-2 -top-2 inline-flex h-[1.125rem] min-w-[1.125rem] animate-unread-pop items-center justify-center rounded-full border-2 border-surface-container-lowest bg-red-500 px-1 font-mono text-[10px] font-bold leading-none text-white motion-reduce:animate-none"
+            >
+              {formatUnreadCount(badgeCount)}
+            </span>
+          ) : null}
+        </span>
       </Link>
     )
   }
@@ -216,6 +234,7 @@ export default function Navbar() {
               'chat_bubble',
               'Messages',
               location.pathname.startsWith('/messages'),
+              unreadCount,
             )}
 
             <div className="relative" ref={noticesRef}>
@@ -294,9 +313,18 @@ export default function Navbar() {
             <Link
               to={isAuthenticated ? '/messages' : '/login?redirect=%2Fmessages'}
               onClick={() => setOpen(false)}
-              className={`${linkBase} text-on-surface-variant hover:text-on-surface`}
+              aria-label={unreadCount > 0 ? unreadMessagesAriaLabel(unreadCount) : 'Messages'}
+              className={`${linkBase} flex items-center justify-between text-on-surface-variant hover:text-on-surface`}
             >
-              Messages
+              <span>Messages</span>
+              {unreadCount > 0 ? (
+                <span
+                  key={unreadCount}
+                  className="inline-flex h-[1.125rem] min-w-[1.125rem] animate-unread-pop items-center justify-center rounded-full border-2 border-surface-container-low bg-red-500 px-1 font-mono text-[10px] font-bold leading-none text-white motion-reduce:animate-none"
+                >
+                  {formatUnreadCount(unreadCount)}
+                </span>
+              ) : null}
             </Link>
           </nav>
           {renderAuthControls(true)}

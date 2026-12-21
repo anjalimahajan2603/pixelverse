@@ -4,11 +4,13 @@ import com.pixelverse.dto.MessageDtos.ConversationResponse;
 import com.pixelverse.dto.MessageDtos.MessageResponse;
 import com.pixelverse.dto.MessageDtos.SendMessageRequest;
 import com.pixelverse.dto.MessageDtos.StartConversationRequest;
+import com.pixelverse.dto.MessageDtos.UnreadCountResponse;
 import com.pixelverse.security.CurrentUserService;
 import com.pixelverse.service.MessageService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -30,9 +32,19 @@ public class MessageController {
         this.currentUserService = currentUserService;
     }
 
+    @GetMapping("/unread-count")
+    public UnreadCountResponse unreadCount() {
+        return messageService.getUnreadCount(currentUserService.require());
+    }
+
     @GetMapping("/conversations")
     public List<ConversationResponse> conversations() {
         return messageService.getConversations(currentUserService.require());
+    }
+
+    @PatchMapping("/conversations/{id}/read")
+    public UnreadCountResponse markConversationRead(@PathVariable Long id) {
+        return messageService.markConversationRead(currentUserService.require(), id);
     }
 
     @PostMapping("/conversations")

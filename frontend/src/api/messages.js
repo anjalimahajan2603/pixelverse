@@ -5,6 +5,16 @@ export async function fetchConversations() {
   return data
 }
 
+export async function fetchUnreadCount() {
+  const { data } = await api.get('/api/messages/unread-count')
+  return data
+}
+
+export async function markConversationRead(conversationId) {
+  const { data } = await api.patch(`/api/messages/conversations/${conversationId}/read`)
+  return data
+}
+
 export async function startConversation(username) {
   const { data } = await api.post('/api/messages/conversations', { username })
   return data
